@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.3.0] - 2026-12-23
+
+### Hinzugefügt
+- **Multi-PC-Management** (kompatibel zu HomeCtrl DashboardBot):
+  - Jede Bot-Instanz hat einen `machine_name` (Default = Hostname).
+  - Alle 30 s Heartbeat-Puls in `#homectrl-status`:
+    `[hb] MoonStream@<machine> ts=<unix>`
+  - Neue Commands: `/bot machine`, `/bot kanal_binden`,
+    `/bot status_kanal`, `/bot heartbeat`, `/bot peers`.
+  - Mit `/bot kanal_binden` reagiert jede PC-Instanz nur noch in
+    ihrem eigenen Kanal — mehrere PCs können nebeneinander laufen.
+  - `/bot peers` zeigt die Online/Idle/Offline-Liste aller
+    Heartbeat-Sender im Status-Kanal.
+
 ## [1.2.1] - 2026-12-23
 
 ### Behoben

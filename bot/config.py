@@ -167,3 +167,88 @@ def set_update_kanal(cid: Optional[int]) -> None:
     else:
         cfg["update_kanal_id"] = int(cid)
     save_config(cfg)
+
+
+# ---------- Multi-PC ----------
+def get_machine_name() -> str:
+    """Eindeutiger Name dieser Instanz. Default = Hostname in Kleinbuchstaben."""
+    v = load_config().get("machine_name")
+    if isinstance(v, str) and v.strip():
+        return v.strip()
+    import socket
+    return socket.gethostname().lower()
+
+
+def set_machine_name(name: Optional[str]) -> None:
+    cfg = load_config()
+    if name is None or not name.strip():
+        cfg.pop("machine_name", None)
+    else:
+        # Keine Spaces / @ / Kontrollzeichen - sonst zerschiesst's das Heartbeat-Format.
+        safe = "".join(c for c in name.strip() if c.isalnum() or c in "-_.")
+        if safe:
+            cfg["machine_name"] = safe[:40]
+    save_config(cfg)
+
+
+def get_heartbeat_channel_name() -> str:
+    v = load_config().get("heartbeat_channel_name")
+    if isinstance(v, str) and v.strip():
+        return v.strip()
+    return "homectrl-status"
+
+
+def set_heartbeat_channel_name(name: Optional[str]) -> None:
+    cfg = load_config()
+    if name is None or not name.strip():
+        cfg.pop("heartbeat_channel_name", None)
+    else:
+        cfg["heartbeat_channel_name"] = name.strip().lstrip("#")
+    save_config(cfg)
+
+
+def get_heartbeat_channel_id() -> Optional[int]:
+    v = load_config().get("heartbeat_channel_id")
+    try:
+        return int(v) if v else None
+    except Exception:
+        return None
+
+
+def set_heartbeat_channel_id(cid: Optional[int]) -> None:
+    cfg = load_config()
+    if cid is None:
+        cfg.pop("heartbeat_channel_id", None)
+    else:
+        cfg["heartbeat_channel_id"] = int(cid)
+    save_config(cfg)
+
+
+def get_command_channel_id() -> Optional[int]:
+    """Wenn gesetzt: Bot reagiert NUR auf Slash-Commands in diesem Kanal.
+    Bei Multi-PC-Setup: jeder PC hat eigenen Command-Kanal, so antwortet nicht
+    jede Instanz auf jeden Befehl."""
+    v = load_config().get("command_channel_id")
+    try:
+        return int(v) if v else None
+    except Exception:
+        return None
+
+
+def set_command_channel_id(cid: Optional[int]) -> None:
+    cfg = load_config()
+    if cid is None:
+        cfg.pop("command_channel_id", None)
+    else:
+        cfg["command_channel_id"] = int(cid)
+    save_config(cfg)
+
+
+def get_heartbeat_enabled() -> bool:
+    return bool(load_config().get("heartbeat_enabled", True))
+
+
+def set_heartbeat_enabled(an: bool) -> None:
+    cfg = load_config()
+    cfg["heartbeat_enabled"] = bool(an)
+    save_config(cfg)

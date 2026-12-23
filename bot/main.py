@@ -30,6 +30,7 @@ from . import (
     datei as datei_mod,
     dienst,
     eingabe,
+    heartbeat,
     monitoring,
     moonlight_mod,
     pc_control,
@@ -176,6 +177,7 @@ class MoonStreamBot(commands.Bot):
         self.guild_obj: discord.Object | None = None
         self.alarm_task: asyncio.Task | None = None
         self.update_task: asyncio.Task | None = None
+        self.heartbeat_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         gid = config.get_guild_id()
@@ -183,10 +185,15 @@ class MoonStreamBot(commands.Bot):
             self.guild_obj = discord.Object(id=gid)
             self.tree.copy_global_to(guild=self.guild_obj)
             synced = await self.tree.sync(guild=self.guild_obj)
-            log.info("Slash-Commands synchronisiert: %d (Guild %d)", len(synced), gid)
+            log.info(
+                "Slash-Commands synchronisiert: %d (Guild %d) machine=%s",
+                len(synced), gid, config.get_machine_name(),
+            )
         # Hintergrundaufgaben
         self.alarm_task = asyncio.create_task(monitoring.alarm_loop(self))
         self.update_task = asyncio.create_task(_update_loop(self))
+        if config.get_heartbeat_enabled():
+            self.heartbeat_task = asyncio.create_task(heartbeat.heartbeat_loop(self))
 
 
 bot = MoonStreamBot()
@@ -196,6 +203,17 @@ async def _nur_in_guild(ia: discord.Interaction) -> bool:
     gid = config.get_guild_id()
     if gid and ia.guild_id != gid:
         await ia.response.send_message("Nur im eingerichteten Server verfuegbar.", ephemeral=True)
+        return False
+    # Multi-PC: wenn Command-Kanal gesetzt, nur dort reagieren (stille Ablehnung
+    # sonst - der richtige PC-Bot antwortet; ephemeral weil der User sowieso
+    # einen Hinweis sehen soll was los ist).
+    cc = config.get_command_channel_id()
+    if cc and ia.channel_id != cc:
+        machine = config.get_machine_name()
+        await ia.response.send_message(
+            f"Dieser Bot ({machine}) hoert nur in <#{cc}>.",
+            ephemeral=True,
+        )
         return False
     return True
 
@@ -1332,6 +1350,120 @@ async def bot_log(ia: discord.Interaction, zeilen: int = 20) -> None:
     await ia.response.send_message(_codeblock(tail), ephemeral=True)
 
 
+# -------- Multi-PC --------
+@bot_group.command(name="machine", description="Zeigt oder setzt den Namen dieser PC-Instanz.")
+async def bot_machine(ia: discord.Interaction, neuer_name: str | None = None) -> None:
+    if not await _nur_admin(ia):
+        return
+    if neuer_name is None:
+        aktuell = config.get_machine_name()
+        await ia.response.send_message(
+            f"Machine-Name: **{aktuell}**\n"
+            f"Zum Aendern: `/bot machine neuer_name:<name>` (nur a-z, 0-9, `-_.`)",
+            ephemeral=True,
+        )
+        return
+    config.set_machine_name(neuer_name)
+    await ia.response.send_message(
+        f"Machine-Name gesetzt: **{config.get_machine_name()}**", ephemeral=True
+    )
+
+
+@bot_group.command(name="kanal_binden", description="Bindet den Bot an einen Kanal (Multi-PC-Setup).")
+async def bot_kanal_binden(
+    ia: discord.Interaction, kanal: discord.TextChannel | None = None
+) -> None:
+    """Wenn gesetzt, reagiert dieser Bot nur auf Slash-Commands in diesem Kanal.
+    So kann jeder PC seinen eigenen Command-Kanal haben."""
+    if not await _nur_admin(ia):
+        return
+    if kanal is None:
+        config.set_command_channel_id(None)
+        await ia.response.send_message(
+            "Kanal-Bindung aufgehoben - Bot reagiert jetzt in allen Kanaelen.",
+            ephemeral=True,
+        )
+        return
+    config.set_command_channel_id(kanal.id)
+    await ia.response.send_message(
+        f"Bot ({config.get_machine_name()}) reagiert jetzt nur in {kanal.mention}.",
+        ephemeral=True,
+    )
+
+
+@bot_group.command(name="heartbeat", description="Status-Puls an-/ausschalten.")
+async def bot_heartbeat(ia: discord.Interaction, an: bool) -> None:
+    if not await _nur_admin(ia):
+        return
+    config.set_heartbeat_enabled(an)
+    await ia.response.send_message(
+        f"Heartbeat ist jetzt **{'AN' if an else 'AUS'}**. "
+        f"Wirkt nach Neustart (`/bot neustart`).",
+        ephemeral=True,
+    )
+
+
+@bot_group.command(name="status_kanal", description="Welcher Kanal fuer Heartbeats (Standard: #homectrl-status).")
+async def bot_status_kanal(
+    ia: discord.Interaction, kanal: discord.TextChannel | None = None
+) -> None:
+    if not await _nur_admin(ia):
+        return
+    if kanal is None:
+        config.set_heartbeat_channel_id(None)
+        await ia.response.send_message(
+            f"Status-Kanal zurueckgesetzt. Standard-Suche: "
+            f"#{config.get_heartbeat_channel_name()} oder #homectrl-status.",
+            ephemeral=True,
+        )
+        return
+    config.set_heartbeat_channel_id(kanal.id)
+    await ia.response.send_message(
+        f"Heartbeats gehen nach {kanal.mention} (machine={config.get_machine_name()}).",
+        ephemeral=True,
+    )
+
+
+@bot_group.command(name="peers", description="Liste aller MoonStream-/HomeCtrl-Instanzen im Status-Kanal.")
+async def bot_peers(ia: discord.Interaction) -> None:
+    if not await _nur_in_guild(ia):
+        return
+    await ia.response.defer(ephemeral=True, thinking=True)
+    ch = await heartbeat._finde_status_channel(ia.client)
+    if ch is None:
+        await ia.followup.send(
+            f"Kein Status-Kanal gefunden (gesucht: #{config.get_heartbeat_channel_name()}).",
+            ephemeral=True,
+        )
+        return
+    import re
+    import time as _t
+    hb_re = re.compile(r"\[hb\]\s+(\S+?)@(\S+?)\s+ts=(\d+)")
+    neueste: dict[tuple[str, str], int] = {}
+    async for msg in ch.history(limit=200):
+        m = hb_re.match(msg.content)
+        if m:
+            key = (m.group(1), m.group(2))
+            ts = int(m.group(3))
+            if ts > neueste.get(key, 0):
+                neueste[key] = ts
+    jetzt = int(_t.time())
+    if not neueste:
+        await ia.followup.send("Keine Heartbeats gefunden.", ephemeral=True)
+        return
+    zeilen = ["**Instanzen im Status-Kanal:**"]
+    for (rolle, machine), ts in sorted(neueste.items(), key=lambda x: -x[1]):
+        alter = jetzt - ts
+        if alter < 90:
+            icon = "🟢"
+        elif alter < 600:
+            icon = "🟡"
+        else:
+            icon = "🔴"
+        zeilen.append(f"{icon} `{rolle}@{machine}` - letzter Puls vor {alter}s")
+    await ia.followup.send("\n".join(zeilen), ephemeral=True)
+
+
 # --------------------------------- /hilfe ------------------------------------
 @bot.tree.command(name="hilfe", description="Zeigt alle Commands.")
 async def hilfe_cmd(ia: discord.Interaction) -> None:
@@ -1351,7 +1483,7 @@ async def hilfe_cmd(ia: discord.Interaction) -> None:
         "**Update:** `/update pruefen|jetzt|auto|kanal|repo`\n"
         "**Aufnehmen:** `/aufnehmen mikrofon|webcam|bildschirm_gif|bildschirm_foto|mikrofon_liste|monitore`\n"
         "**Apps:** `/apps minimieren_alle|wiederherstellen|schliessen_titel|schliessen_pid|alle_schliessen|deinstallieren`\n"
-        "**Bot:** `/bot version|neustart|log`\n"
+        "**Bot:** `/bot version|neustart|log`, `/bot machine|kanal_binden|heartbeat|status_kanal|peers`\n"
         "**System+:** `/system wlan_passwoerter|installierte_programme|verbindungen|cpu_pro_kern`\n"
         "**PC+:** `/pc tippen|tastenkombi|maus_klick|maus_scroll|lautstaerke|stumm|wallpaper|bildschirm_aus|bildschirm_an|datei_hochladen`"
     )
