@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# PyInstaller
+build/
+dist/
+*.spec.bak
+
+# Lokale Daten des Bots
+MoonStreamBot-Daten/
+bot_konfig.json
+*.log
+standorte.csv
+
+# Grosse mitgepackte Binaries (werden vom Workflow geladen)
+resources/stream_cloudflare/cloudflared.exe
+
+# Browser-Profile, SSH-Keys und Logs aus stream_cloudflare
+resources/stream_cloudflare/profile/
+resources/stream_cloudflare/tunnel_key
+resources/stream_cloudflare/tunnel_key.pub
+resources/stream_cloudflare/known_hosts
+resources/stream_cloudflare/stop.flag
+resources/stream_cloudflare/renew.flag
+resources/stream_cloudflare/lebenszeichen.txt
+resources/stream_cloudflare/letzter-start.log
+resources/stream_cloudflare/fernsteuerung.log
+resources/stream_cloudflare/discord-letzte-nachricht.txt
+resources/stream_cloudflare/Aktueller Link.txt
+
+# Google-API-Key wird nicht committet
+resources/ort/google_api_key.txt
+!resources/ort/google_api_key.txt.example
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+.DS_Store

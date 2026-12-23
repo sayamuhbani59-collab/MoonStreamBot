@@ -1,0 +1,82 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag für Release (z.B. v1.3.0)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build MoonStreamBot.exe
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Download cloudflared.exe
+        shell: pwsh
+        run: |
+          $dst = 'resources/stream_cloudflare/cloudflared.exe'
+          New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+          Invoke-WebRequest `
+            -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' `
+            -OutFile $dst -UseBasicParsing
+          Get-Item $dst | Select-Object Name, Length
+
+      - name: Verify version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = (Select-String -Path 'bot/__init__.py' -Pattern '__version__\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          Write-Host "Tag: $tag  -  bot/__init__.py: $ver"
+          if (("v$ver") -ne $tag) {
+            throw "Tag '$tag' passt nicht zu __version__ '$ver'. Bitte bot/__init__.py anpassen."
+          }
+
+      - name: Build EXE
+        shell: pwsh
+        run: pyinstaller --clean --noconfirm MoonStreamBot.spec
+
+      - name: Smoke-test built EXE
+        shell: pwsh
+        run: |
+          .\dist\MoonStreamBot.exe --help
+          .\dist\MoonStreamBot.exe --info
+
+      - name: Upload EXE as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoonStreamBot-${{ github.sha }}
+          path: dist/MoonStreamBot.exe
+          if-no-files-found: error
+
+      - name: Create GitHub Release (only on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MoonStreamBot.exe
+          generate_release_notes: true
+          draft: false
+          prerelease: false

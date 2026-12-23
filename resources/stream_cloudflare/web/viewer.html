@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live-Stream</title>
+<style>
+  :root{ --bg:#07080b; --panel:rgba(18,20,26,.82); --line:rgba(255,255,255,.09); --text:#eceef4; --mut:#9298a8; --acc:#7c5cff; --acc2:#9b84ff; --live:#ff3b5c; --ok:#2fd27a; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
+  .stage{position:fixed;inset:0;background:#000;user-select:none}
+  .stage canvas#main{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+  .pip{position:absolute;width:clamp(160px,20vw,380px);border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.15);cursor:pointer;transition:top .25s,left .25s,right .25s,bottom .25s;display:none;background:#000}
+  .pip canvas{display:block;width:100%;height:auto}
+  .pip.br{right:18px;bottom:86px}.pip.bl{left:18px;bottom:86px}.pip.tr{right:18px;top:76px}.pip.tl{left:18px;top:76px}
+  .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none}
+  .msg .box{max-width:440px;padding:22px 26px;color:#c9ccd6;background:rgba(14,14,20,.86);border:1px solid rgba(255,255,255,.08);border-radius:14px;backdrop-filter:blur(6px);box-shadow:0 10px 40px rgba(0,0,0,.5)}
+  .msg h1{color:var(--text);font-size:22px;margin:12px 0 6px}
+  .spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:var(--acc2);animation:spin 1s linear infinite;margin:0 auto}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .bar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:10px;padding:12px 16px;transition:opacity .3s,transform .3s;z-index:3}
+  .top{top:0;background:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,0))}
+  .bottom{bottom:0;background:linear-gradient(0deg,rgba(0,0,0,.8),rgba(0,0,0,0));padding-top:28px}
+  .idle .bar{opacity:0;pointer-events:none}
+  .idle .top{transform:translateY(-10px)} .idle .bottom{transform:translateY(10px)}
+  .idle{cursor:none}
+  .badge{display:inline-flex;align-items:center;gap:7px;background:var(--live);color:#fff;font-weight:800;font-size:12px;letter-spacing:1px;padding:4px 9px;border-radius:6px}
+  .badge.off{background:#3a3d48;color:#c9ccd6}
+  .badge i{width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1.4s infinite}
+  .badge.off i{animation:none;opacity:.5}
+  @keyframes blink{50%{opacity:.3}}
+  .title{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{color:var(--mut);font-size:13px;white-space:nowrap}
+  .spacer{flex:1}
+  .tabs{display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);padding:4px;border-radius:12px;backdrop-filter:blur(8px);flex-wrap:wrap}
+  .tabs button{border:0;background:transparent;color:var(--mut);padding:7px 13px;border-radius:9px;font:600 13.5px "Segoe UI",system-ui,sans-serif;cursor:pointer;display:flex;gap:8px;align-items:center}
+  .tabs button:hover{color:var(--text);background:rgba(255,255,255,.06)}
+  .tabs button.sel{background:var(--acc);color:#fff}
+  .tabs kbd{font:600 11px Consolas,monospace;opacity:.7;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+  .ctl{display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;backdrop-filter:blur(8px)}
+  .ib{border:0;background:transparent;color:var(--text);height:38px;min-width:38px;padding:0 10px;border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font:600 13px "Segoe UI",system-ui,sans-serif}
+  .ib:hover{background:rgba(255,255,255,.08)}
+  .ib svg{width:20px;height:20px;flex:none}
+  .ib.offst{color:#ff8197}
+  .ib:disabled{opacity:.35;cursor:default}
+  .ib .lbl{white-space:nowrap}
+  input[type=range]{width:86px;accent-color:var(--acc)}
+  .stats{color:var(--mut);font:12px Consolas,monospace;white-space:nowrap}
+  .overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(1200px 600px at 50% 0%,#1b1535 0%,#07080b 60%)}
+  .join{width:min(420px,92vw);background:#12141a;border:1px solid #262a35;border-radius:18px;padding:28px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .join h1{margin:10px 0 4px;font-size:24px}
+  .join p{margin:0 0 20px;color:var(--mut)}
+  .join label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:6px}
+  .join input{width:100%;background:#0b0c10;border:1px solid #2a2e3a;color:var(--text);border-radius:10px;padding:12px 14px;font:15px "Segoe UI",system-ui,sans-serif;outline:none}
+  .join input:focus{border-color:var(--acc)}
+  .join button{margin-top:16px;width:100%;border:0;border-radius:10px;padding:13px;background:var(--acc);color:#fff;font:700 15px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+  .join button:hover{background:var(--acc2)}
+  .err{color:#ff9aac;font-size:13px;margin-top:12px;display:none}
+  .hostmute{font-size:11px;color:#ffb020;font-weight:600}
+  @media (max-width:760px){ .ib .lbl{display:none} input[type=range]{width:60px} .stats{display:none} .sub{display:none} }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="main" width="16" height="9"></canvas>
+  <div class="pip br" id="pip" title="Klicken zum Verschieben"><canvas id="pipCanvas" width="16" height="9"></canvas></div>
+  <div class="msg" id="msg"><div class="box"><div class="spin"></div><h1 id="msgTitle">Verbinde…</h1><div id="msgText"></div></div></div>
+
+  <div class="bar top">
+    <span class="badge off" id="badge"><i></i><span id="badgeText">OFFLINE</span></span>
+    <div style="min-width:0">
+      <div class="title" id="title">Live-Stream</div>
+      <div class="sub" id="viewerCount"></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="tabs" id="tabs" style="display:none"></div>
+  </div>
+
+  <div class="bar bottom">
+    <div class="ctl">
+      <button class="ib" id="micBtn" title="Mikrofon des Streamers (M)"></button>
+      <input type="range" id="micVol" min="0" max="150" title="Lautstärke Mikro">
+    </div>
+    <div class="ctl">
+      <button class="ib" id="sysBtn" title="Desktop-Ton des Streamers (D)"></button>
+      <input type="range" id="sysVol" min="0" max="150" title="Lautstärke Desktop-Ton">
+    </div>
+    <div class="ctl">
+      <button class="ib" id="camBtn" title="Webcam des Streamers (W)"></button>
+    </div>
+    <div class="ctl">
+      <button class="ib" id="qBtn" title="Qualität: Auto / HD / Sparsam (Q)"></button>
+    </div>
+    <div class="spacer"></div>
+    <span class="stats" id="stats"></span>
+    <div class="ctl">
+      <button class="ib" id="fsBtn" title="Vollbild (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="join">
+  <div class="join">
+    <span class="badge off" id="joinBadge"><i></i><span>LIVE-STREAM</span></span>
+    <h1 id="joinTitle">Stream ansehen</h1>
+    <p id="joinText">Gib deinen Namen ein, damit der Streamer sieht, wer zuschaut.</p>
+    <label for="nameInp">Dein Name</label>
+    <input id="nameInp" maxlength="32" placeholder="z. B. Lisa" autocomplete="off">
+    <div id="pwRow" style="display:none;margin-top:14px">
+      <label for="pwInp">Passwort</label>
+      <input id="pwInp" type="password" inputmode="numeric" maxlength="64" placeholder="••••" autocomplete="off">
+    </div>
+    <button id="joinBtn">Zuschauen ▶</button>
+    <div class="err" id="joinErr"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const ICON = {
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  micOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5 11a7 7 0 0 0 11.2 5.6M19 11a7 7 0 0 1-.6 2.8M12 18v3M3 3l18 18"/></svg>',
+  spk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  spkOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>',
+  camOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16v1a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1M10 6h5a1 1 0 0 1 1 1v3l5-3v10M3 3l18 18"/></svg>'
+};
+
+const supported = 'VideoDecoder' in window && 'AudioDecoder' in window && 'EncodedVideoChunk' in window;
+
+// ---------------------------------------------------------------- Zustand
+const prefs = Object.assign({ mic: true, sys: true, cam: true, micVol: 100, sysVol: 100, screenLabel: '', quality: 'auto' }, JSON.parse(localStorage.getItem('bs_view') || '{}'));
+function savePrefs(){ localStorage.setItem('bs_view', JSON.stringify(prefs)); }
+let ws = null, wsOpen = false, joined = false;
+let tracks = [], hostName = '', online = false, viewerCount = 0;
+let selScreen = null;       // gewaehlte Monitor-Spur
+let lastSubKey = '';
+let rtt = null, bytesIn = 0, kbpsIn = 0;
+const vdec = new Map();     // id -> { decoder, cfgKey, waitKey, canvas, ctx, frames, fps, got }
+const adec = new Map();     // id -> { decoder, cfgKey, gain, nextTime }
+let actx = null;
+
+$('nameInp').value = localStorage.getItem('bs_name') || '';
+$('micVol').value = prefs.micVol; $('sysVol').value = prefs.sysVol;
+
+if (!supported){
+  $('joinErr').style.display = 'block';
+  $('joinErr').innerHTML = 'Dein Browser kann diesen Stream nicht abspielen. Bitte nimm <b>Chrome</b>, <b>Edge</b>, <b>Opera</b> oder einen aktuellen <b>Firefox</b>.';
+}
+
+// ---------------------------------------------------------------- Beitreten (mit Passwort)
+let password = localStorage.getItem('bs_pw') || '';
+let needPw = false;
+// Automatischer Wechsel auf einen neuen Link: Name, Passwort und Einstellungen kommen im #-Teil mit (wird nicht an Server geschickt)
+let autoJoin = false;
+(() => {
+  const hp = new URLSearchParams(location.hash.slice(1));
+  if (!hp.has('go')) return;
+  if (hp.get('pw')){ password = hp.get('pw'); localStorage.setItem('bs_pw', password); }
+  if (hp.has('n')){ localStorage.setItem('bs_name', hp.get('n')); $('nameInp').value = hp.get('n'); }
+  if (hp.get('v')){ try { JSON.parse(hp.get('v')); localStorage.setItem('bs_view', hp.get('v')); Object.assign(prefs, JSON.parse(hp.get('v'))); } catch {} }
+  history.replaceState(null, '', location.pathname);
+  autoJoin = true;
+})();
+// Nach einem Link-Wechsel bleibt die Seite offen, nur die Verbindung geht an die neue Adresse ("base")
+let base = '', moving = '';
+function showMoveButton(url){
+  if (document.getElementById('moveBox')) return;
+  const go = () => location.href = url + '/#go=1&n=' + encodeURIComponent(localStorage.getItem('bs_name') || '') +
+    '&pw=' + encodeURIComponent(password) + '&v=' + encodeURIComponent(localStorage.getItem('bs_view') || '');
+  const b = document.createElement('div');
+  b.id = 'moveBox';
+  b.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(0,0,0,.55)';
+  b.innerHTML = '<div style="background:#16161d;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:24px 28px;max-width:400px;text-align:center;color:#c9ccd6;font:15px system-ui;box-shadow:0 10px 40px rgba(0,0,0,.6)">' +
+    '<div style="font-size:20px;font-weight:700;color:#fff;margin-bottom:8px">Der Stream hat einen neuen Link</div>' +
+    '<div style="margin-bottom:18px">Ein Klick und es geht weiter. Falls eine Hinweisseite kommt: dort auf <b>„Enter site“</b> klicken.</div>' +
+    '<button style="background:#7c4dff;color:#fff;border:0;border-radius:10px;padding:12px 22px;font:700 16px system-ui;cursor:pointer">Weiterschauen ▶</button></div>';
+  b.querySelector('button').onclick = go;
+  document.body.appendChild(b);
+}
+const authCheck = pw => fetch(base + '/auth?pw=' + encodeURIComponent(pw), { cache: 'no-store' }).then(r => r.status).catch(() => 0);
+// Braucht dieser Stream ein Passwort?
+authCheck('').then(st => {
+  needPw = st !== 200;
+  $('pwRow').style.display = needPw ? 'block' : 'none';
+  if (needPw){ $('joinText').textContent = 'Gib deinen Namen und das Passwort ein.'; $('pwInp').value = password; }
+  if (autoJoin) join().then(() => { if (joined && actx && actx.state !== 'running') soundHint(); });
+});
+// Browser erlauben Ton erst nach einem Klick: kleinen Hinweis zeigen
+function soundHint(){
+  const b = document.createElement('div');
+  b.textContent = '🔊 Neuer Link – klick irgendwo, um den Ton wieder einzuschalten';
+  b.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;background:#7c4dff;color:#fff;padding:10px 16px;border-radius:10px;font:600 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.4);cursor:pointer';
+  document.body.appendChild(b);
+  const off = () => { b.remove(); document.removeEventListener('pointerdown', off, true); };
+  document.addEventListener('pointerdown', off, true);
+}
+function joinError(msg){ const e = $('joinErr'); e.style.display = 'block'; e.textContent = msg; }
+
+async function join(){
+  if (joined) return;
+  const name = $('nameInp').value.trim();
+  localStorage.setItem('bs_name', name);
+  if (needPw){
+    const pw = $('pwInp').value.trim();
+    if (!pw){ joinError('Bitte das Passwort eingeben.'); $('pwInp').focus(); return; }
+    $('joinBtn').disabled = true;
+    const st = await authCheck(pw);
+    $('joinBtn').disabled = false;
+    if (st === 401){ joinError('Falsches Passwort.'); $('pwInp').select(); return; }
+    if (st === 429){ joinError('Zu viele falsche Versuche. Warte 10 Minuten.'); return; }
+    if (st !== 200){ joinError('Keine Verbindung zum Stream. Versuch es gleich nochmal.'); return; }
+    password = pw; localStorage.setItem('bs_pw', pw);
+  }
+  $('joinErr').style.display = 'none';
+  try { if (!actx){ actx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } actx.resume(); } catch {}
+  $('join').style.display = 'none';
+  joined = true;
+  connect();
+}
+// Passwort wurde geaendert: zurueck zum Anmeldefenster
+function backToJoin(msg){
+  joined = false;
+  $('join').style.display = 'grid';
+  $('pwRow').style.display = 'block'; needPw = true;
+  $('pwInp').value = '';
+  joinError(msg);
+}
+$('joinBtn').onclick = join;
+$('nameInp').addEventListener('keydown', e => { if (e.key === 'Enter'){ if (needPw && !$('pwInp').value) $('pwInp').focus(); else join(); } });
+$('pwInp').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
+setTimeout(() => $('nameInp').focus(), 50);
+document.addEventListener('pointerdown', () => { if (actx && actx.state !== 'running') actx.resume(); });
+
+// ---------------------------------------------------------------- Verbindung
+let retryMs = 500, deadChecks = 0, lastMsgAt = 0, reconnectTimer = 0;
+function connect(){
+  if (!joined) return;
+  clearTimeout(reconnectTimer);
+  let opened = false, done = false;
+  const origin = base ? base.replace(/^http/, 'ws') : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+  const sock = new WebSocket(origin + '/ws?pw=' + encodeURIComponent(password));
+  ws = sock;
+  sock.binaryType = 'arraybuffer';
+  sock.onopen = () => {
+    opened = true; wsOpen = true; lastSubKey = ''; lastMsgAt = performance.now();
+    retryMs = 500; deadChecks = 0;
+    send({ t: 'hello', name: localStorage.getItem('bs_name') || '' });
+  };
+  // wird bei echtem Abbruch UND vom Waechter (keine Daten mehr) aufgerufen
+  sock.lost = async () => {
+    if (done) return; done = true;
+    sock.onclose = sock.onerror = sock.onmessage = null;
+    try { sock.close(); } catch {}
+    if (ws !== sock) return;
+    wsOpen = false; online = false; tracks = [];
+    reconcile(); render();
+    if (!opened){
+      const st = await authCheck(password);
+      if (st === 401 || st === 429){ backToJoin(st === 401 ? 'Das Passwort stimmt nicht (mehr).' : 'Zu viele falsche Versuche. Warte 10 Minuten.'); return; }
+      if (st === 200) deadChecks = 0;
+      else deadChecks++;   // Server antwortet gar nicht: Stream beendet oder Link veraltet
+    }
+    if (!navigator.onLine) showMsg('Keine Internetverbindung', 'Dein Internet ist gerade weg. Sobald es wieder da ist, geht es automatisch weiter.', true);
+    else if (deadChecks >= 2) showMsg('Stream ist beendet', 'Der Streamer hat den Stream beendet oder neu gestartet. Bei jedem Start gibt es einen neuen Link – frag nach dem aktuellen. Diese Seite versucht es trotzdem weiter.', true);
+    else showMsg('Verbindung kurz weg', 'Verbinde neu…', true);
+    reconnectTimer = setTimeout(connect, retryMs);
+    retryMs = Math.min(retryMs * 2, deadChecks >= 2 ? 10000 : 4000);
+  };
+  sock.onclose = () => sock.lost();
+  sock.onmessage = ev => {
+    lastMsgAt = performance.now();
+    if (typeof ev.data !== 'string'){ onBinary(ev.data); return; }
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    switch (m.t){
+      case 'tracks': tracks = m.tracks || []; hostName = m.name || ''; online = true; reconcile(); render(); break;
+      case 'offline': tracks = []; online = false; reconcile(); render(); break;
+      case 'moved': {   // Stream hat einen neuen Link: erst leise umziehen, sonst Knopf "Weiterschauen" zeigen
+        const nb = (m.url || '').replace(/\/$/, '');
+        if (nb && nb !== (base || location.origin) && !moving){
+          moving = nb;
+          const old = ws, oldBase = base;
+          base = nb; lastSubKey = '';
+          connect();
+          const probe = ws;
+          probe.onclose = () => {};   // Probeverbindung: Scheitern darf die laufende Verbindung nicht stoeren
+          ws = old;                   // bis zur Entscheidung laeuft alles ueber die alte Verbindung weiter
+          setTimeout(() => {
+            if (probe.readyState === 1){
+              moving = ''; ws = probe; probe.onclose = () => probe.lost();
+              old.onclose = old.onmessage = null; try { old.close(); } catch {}
+              lastSubKey = ''; reconcile();
+              return;
+            }
+            // geht nicht leise (z. B. Hinweisseite des Ersatz-Dienstes): beim alten Link bleiben, solange er noch laeuft
+            try { probe.onclose = probe.onmessage = null; probe.close(); } catch {}
+            base = oldBase;
+            showMoveButton(nb);
+          }, 6000);
+        }
+        break;
+      }
+      case 'count': viewerCount = m.n; render(); break;
+      case 'pong': if (m.ts) rtt = Date.now() - m.ts; break;
+      case 'slow': { const v = mainVideoTrack(); if (v && v.id === m.track) noteProblem('stau'); break; }
+    }
+  };
+}
+function send(o){ if (wsOpen) try { ws.send(JSON.stringify(o)); } catch {} }
+setInterval(() => send({ t: 'ping', ts: Date.now() }), 2000);
+// Waechter: haengende Verbindung (keine Antwort mehr, aber auch kein Abbruch) sofort neu aufbauen
+setInterval(() => { if (wsOpen && ws && ws.lost && performance.now() - lastMsgAt > 7000) ws.lost(); }, 1000);
+window.addEventListener('online', () => { if (joined && !wsOpen){ retryMs = 500; connect(); } });
+
+// ---------------------------------------------------------------- Spuren auswaehlen
+const byType = type => tracks.filter(t => t.type === type);
+function screenList(){ return byType('screen'); }
+// ---------------------------------------------------------------- Automatische Qualitaet
+// HD = volle Qualitaet; Sparmodus = 540p mit ca. 1 Mbit/s fuer schwache oder weit entfernte Leitungen.
+let autoLevel = 'hd', lowSince = 0, backoff = 30000, hdTrialAt = 0, lastProblem = 0;
+const problems = [];
+function lowFor(screen){ return screen && tracks.find(t => t.type === 'screenlow' && t.parent === screen.id); }
+function useLow(){ return prefs.quality === 'low' || (prefs.quality === 'auto' && autoLevel === 'low'); }
+function mainVideoTrack(){
+  const m = mainTrack();
+  return (m && m.type === 'screen' && useLow() && lowFor(m)) || m;
+}
+function noteProblem(kind){
+  const now = performance.now();
+  lastProblem = now;
+  problems.push(now);
+  while (problems.length && now - problems[0] > 8000) problems.shift();
+  if (prefs.quality !== 'auto' || autoLevel === 'low') return;
+  // zwei Stau-Meldungen in 8 s oder starke Verzoegerung -> Sparmodus
+  if (problems.length >= 2 || kind === 'lag'){
+    autoLevel = 'low'; lowSince = now;
+    if (hdTrialAt && now - hdTrialAt < 25000) backoff = Math.min(backoff * 2, 300000);  // HD-Versuch gescheitert: laenger warten
+    reconcile(); render();
+  }
+}
+setInterval(() => {
+  if (prefs.quality !== 'auto' || !online) return;
+  const now = performance.now();
+  if (autoLevel === 'low' && now - lowSince > backoff && now - lastProblem > 15000){
+    autoLevel = 'hd'; hdTrialAt = now; problems.length = 0;   // wieder HD probieren
+    reconcile(); render();
+  } else if (autoLevel === 'hd' && hdTrialAt && now - hdTrialAt > 60000 && now - lastProblem > 60000){
+    backoff = 30000; hdTrialAt = 0;   // HD laeuft stabil
+  }
+}, 2000);
+
+function mainTrack(){
+  const s = screenList();
+  if (s.length) return s.find(t => t.id === selScreen) || null;
+  return byType('webcam')[0] || null;  // kein Monitor geteilt: Webcam gross zeigen
+}
+
+function reconcile(){
+  const screens = screenList();
+  if (!screens.some(t => t.id === selScreen)){
+    const byLabel = screens.find(t => t.label === prefs.screenLabel);
+    selScreen = (byLabel || screens[0] || {}).id ?? null;
+  }
+  const main = mainTrack();
+  const cam = byType('webcam')[0];
+  const mic = byType('mic')[0];
+  const sys = byType('system')[0];
+  const want = new Map(); // id -> canvas | 'audio'
+  const mainVid = mainVideoTrack();
+  if (mainVid) want.set(mainVid.id, $('main'));
+  if (cam && prefs.cam && (!main || main.id !== cam.id)) want.set(cam.id, $('pipCanvas'));
+  if (mic && prefs.mic) want.set(mic.id, 'audio');
+  if (sys && prefs.sys) want.set(sys.id, 'audio');
+
+  // Decoder anlegen / entfernen
+  for (const [id, d] of vdec) if (!want.has(id) || want.get(id) === 'audio'){ closeVideo(d); vdec.delete(id); }
+  for (const [id, a] of adec) if (!want.has(id) || want.get(id) !== 'audio'){ closeAudio(a); adec.delete(id); }
+  for (const [id, target] of want){
+    const t = tracks.find(x => x.id === id);
+    if (!t || !t.cfg) continue;
+    const key = JSON.stringify(t.cfg);
+    if (target === 'audio'){
+      const a = adec.get(id);
+      if (!a || a.cfgKey !== key){ if (a) closeAudio(a); adec.set(id, makeAudio(t, key)); }
+    } else {
+      const d = vdec.get(id);
+      if (!d || d.cfgKey !== key || d.canvas !== target){ if (d) closeVideo(d); vdec.set(id, makeVideo(t, key, target)); }
+    }
+  }
+
+  const ids = [...want.keys()].sort((a, b) => a - b);
+  const sk = ids.join(',');
+  if (sk !== lastSubKey && wsOpen){ lastSubKey = sk; send({ t: 'sub', tracks: ids }); }
+}
+
+// ---------------------------------------------------------------- Video
+function fromB64(s){ const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
+function makeVideo(t, cfgKey, canvas){
+  const d = { id: t.id, cfgKey, canvas, ctx: canvas.getContext('2d', { alpha: false }), waitKey: true, frames: 0, fps: 0, got: false, decoder: null, cfg: t.cfg };
+  createVideoDecoder(d);
+  return d;
+}
+function createVideoDecoder(d){
+  const dec = new VideoDecoder({
+    output: frame => {
+      if (d.decoder !== dec){ frame.close(); return; }
+      const cv = d.canvas;
+      if (cv.width !== frame.displayWidth || cv.height !== frame.displayHeight){ cv.width = frame.displayWidth; cv.height = frame.displayHeight; }
+      d.ctx.drawImage(frame, 0, 0, cv.width, cv.height);
+      frame.close();
+      d.frames++;
+      if (!d.got){ d.got = true; render(); }
+    },
+    error: e => {
+      console.warn('Decoder-Fehler', e);
+      if (d.decoder === dec){ d.errors = (d.errors || 0) + 1; setTimeout(() => { if (vdec.get(d.id) === d) resetVideo(d); }, Math.min(3000, 200 * d.errors)); }
+    }
+  });
+  const cfg = { codec: d.cfg.codec, optimizeForLatency: true };
+  if (d.cfg.description) cfg.description = fromB64(d.cfg.description);
+  try { dec.configure(cfg); }
+  catch (e){ console.warn(e); showMsg('Kann nicht abspielen', 'Dein Browser unterstützt das Videoformat (' + d.cfg.codec + ') nicht. Probier Chrome oder Edge.', false); }
+  d.decoder = dec; d.waitKey = true;
+}
+function resetVideo(d){
+  try { d.decoder && d.decoder.close(); } catch {}
+  createVideoDecoder(d);
+  send({ t: 'key', track: d.id });
+}
+function closeVideo(d){ try { d.decoder && d.decoder.state !== 'closed' && d.decoder.close(); } catch {} d.decoder = null; }
+
+// ---------------------------------------------------------------- Audio
+function makeAudio(t, cfgKey){
+  const a = { id: t.id, type: t.type, cfgKey, nextTime: 0, decoder: null, gain: null };
+  if (!actx) return a;
+  a.gain = actx.createGain();
+  a.gain.gain.value = (t.type === 'mic' ? prefs.micVol : prefs.sysVol) / 100;
+  a.gain.connect(actx.destination);
+  const dec = new AudioDecoder({
+    output: data => {
+      try { playAudio(a, data); } finally { data.close(); }
+    },
+    error: e => console.warn('Audio-Decoder-Fehler', e)
+  });
+  const cfg = { codec: t.cfg.codec, sampleRate: t.cfg.sampleRate || 48000, numberOfChannels: t.cfg.numberOfChannels || 1 };
+  if (t.cfg.description) cfg.description = fromB64(t.cfg.description);
+  try { dec.configure(cfg); a.decoder = dec; } catch (e){ console.warn(e); }
+  return a;
+}
+function playAudio(a, data){
+  if (!actx || actx.state !== 'running') return;
+  const n = data.numberOfFrames, ch = data.numberOfChannels;
+  const buf = actx.createBuffer(ch, n, data.sampleRate);
+  for (let c = 0; c < ch; c++){
+    const arr = new Float32Array(n);
+    data.copyTo(arr, { planeIndex: c, format: 'f32-planar' });
+    buf.copyToChannel(arr, c);
+  }
+  const now = actx.currentTime;
+  if (a.nextTime < now + 0.02) a.nextTime = now + 0.10;      // Puffer leer: kurz vorpuffern
+  if (a.nextTime > now + 0.45) return;                         // zu viel Verzoegerung: Paket auslassen
+  const src = actx.createBufferSource();
+  src.buffer = buf; src.connect(a.gain); src.start(a.nextTime);
+  a.nextTime += buf.duration;
+}
+function closeAudio(a){
+  try { a.decoder && a.decoder.state !== 'closed' && a.decoder.close(); } catch {}
+  try { a.gain && a.gain.disconnect(); } catch {}
+}
+
+// ---------------------------------------------------------------- Pakete
+function onBinary(buf){
+  bytesIn += buf.byteLength;
+  if (buf.byteLength < 10) return;
+  const u8 = new Uint8Array(buf);
+  const id = u8[0], key = (u8[1] & 1) !== 0, video = (u8[1] & 2) !== 0;
+  const ts = new DataView(buf).getFloat64(2, true);
+  const data = u8.subarray(10);
+  if (video){
+    const d = vdec.get(id);
+    if (!d || !d.decoder || d.decoder.state !== 'configured') return;
+    if (d.waitKey){ if (!key) return; d.waitKey = false; }
+    // Verzoegerung messen: Abstand Ankunft <-> Aufnahmezeit, bezogen auf den besten bisher gesehenen Wert
+    const now = performance.now(), off = now - ts / 1000;
+    if (d.minOff === undefined || off < d.minOff) d.minOff = off;
+    else d.minOff += (now - (d.lastArr || now)) * 0.002;   // langsam nachziehen (Uhren driften minimal)
+    d.lastArr = now;
+    const lag = off - d.minOff;
+    d.lag = d.lag === undefined ? lag : d.lag * 0.9 + lag * 0.1;
+    if (d.canvas === $('main') && d.lag > 700 && now - (d.lagNoted || 0) > 3000){ d.lagNoted = now; noteProblem('lag'); }
+    if (d.decoder.decodeQueueSize > 6){ resetVideo(d); noteProblem('decoder'); return; }  // PC kommt nicht hinterher
+    try { d.decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ts, data })); }
+    catch (e){ console.warn(e); resetVideo(d); }
+  } else {
+    const a = adec.get(id);
+    if (!a || !a.decoder || a.decoder.state !== 'configured') return;
+    try { a.decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: ts, data })); } catch (e){ console.warn(e); }
+  }
+}
+
+// ---------------------------------------------------------------- Oberflaeche
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function showMsg(title, text, spin){
+  $('msg').style.display = 'grid';
+  $('msgTitle').textContent = title; $('msgText').textContent = text || '';
+  $('msg').querySelector('.spin').style.display = spin ? 'block' : 'none';
+}
+function hideMsg(){ $('msg').style.display = 'none'; }
+
+function render(){
+  const title = hostName ? hostName + 's Stream' : 'Live-Stream';
+  $('title').textContent = title; document.title = (online ? '🔴 ' : '') + title;
+  $('badge').className = 'badge' + (online ? '' : ' off');
+  $('badgeText').textContent = online ? 'LIVE' : 'OFFLINE';
+  $('viewerCount').textContent = viewerCount ? viewerCount + (viewerCount === 1 ? ' Zuschauer' : ' Zuschauer') : '';
+
+  // Monitor-Auswahl
+  const screens = screenList(), tabs = $('tabs');
+  tabs.style.display = screens.length > 1 ? 'flex' : 'none';
+  tabs.innerHTML = '';
+  screens.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.className = t.id === selScreen ? 'sel' : '';
+    b.innerHTML = esc(t.label) + (i < 9 ? ` <kbd>${i + 1}</kbd>` : '');
+    b.onclick = () => selectScreen(t.id);
+    tabs.appendChild(b);
+  });
+
+  // Buttons
+  const mic = byType('mic')[0], sys = byType('system')[0], cam = byType('webcam')[0];
+  setBtn($('micBtn'), !!mic, prefs.mic, ICON.mic, ICON.micOff, 'Mikro', mic && !mic.on ? '<span class="hostmute">(stumm)</span>' : '');
+  setBtn($('sysBtn'), !!sys, prefs.sys, ICON.spk, ICON.spkOff, 'Desktop-Ton', sys && !sys.on ? '<span class="hostmute">(aus)</span>' : '');
+  const camIsMain = cam && !screens.length;
+  setBtn($('camBtn'), !!cam && !camIsMain, prefs.cam, ICON.cam, ICON.camOff, 'Webcam', '');
+  $('micVol').disabled = !mic || !prefs.mic; $('sysVol').disabled = !sys || !prefs.sys;
+
+  const pipD = cam && vdec.get(cam.id);
+  $('pip').style.display = pipD && pipD.canvas === $('pipCanvas') && pipD.got ? 'block' : 'none';
+
+  // Hinweise
+  if (!joined) return;
+  if (!wsOpen) return;
+  if (!online) showMsg('Gerade nicht live', 'Sobald der Streamer loslegt, geht es hier automatisch los.', true);
+  else {
+    const main = mainTrack();
+    const mv = mainVideoTrack();
+    const d = mv && vdec.get(mv.id);
+    if (!main) showMsg('Streamer ist da', mic || sys ? 'Noch kein Bild geteilt – Ton läuft schon.' : 'Wartet darauf, dass ein Monitor geteilt wird…', true);
+    else if (!d || !d.got) showMsg('Lade ' + main.label + '…', '', true);
+    else hideMsg();
+  }
+}
+function setBtn(b, avail, on, iconOn, iconOff, label, extra){
+  b.disabled = !avail;
+  const active = avail && on;
+  b.innerHTML = (active ? iconOn : iconOff) + `<span class="lbl">${label}${avail ? '' : ' –'}</span>` + (avail ? extra : '');
+  b.classList.toggle('offst', avail && !on);
+}
+
+function selectScreen(id){
+  const t = tracks.find(x => x.id === id); if (!t || id === selScreen) return;
+  selScreen = id; prefs.screenLabel = t.label; savePrefs();
+  const d = vdec.get(id); if (d) d.got = false;
+  reconcile(); render();
+}
+
+$('micBtn').onclick = () => { prefs.mic = !prefs.mic; savePrefs(); reconcile(); render(); };
+$('sysBtn').onclick = () => { prefs.sys = !prefs.sys; savePrefs(); reconcile(); render(); };
+$('camBtn').onclick = () => { prefs.cam = !prefs.cam; savePrefs(); reconcile(); render(); };
+$('qBtn').onclick = () => {
+  prefs.quality = { auto: 'hd', hd: 'low', low: 'auto' }[prefs.quality] || 'auto'; savePrefs();
+  if (prefs.quality === 'auto'){ autoLevel = 'hd'; problems.length = 0; hdTrialAt = performance.now(); }
+  reconcile(); render();
+};
+function renderQuality(){
+  const lvl = useLow() ? 'Sparsam' : 'HD';
+  const txt = prefs.quality === 'auto' ? 'Auto · ' + lvl : lvl;
+  const html = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18h2M9 18V13M14 18V9M19 18V5"/></svg><span class="lbl">' + txt + '</span>';
+  if ($('qBtn').innerHTML !== html) $('qBtn').innerHTML = html;
+  $('qBtn').classList.toggle('offst', useLow());
+}
+$('micVol').oninput = e => { prefs.micVol = +e.target.value; savePrefs(); setVolumes(); };
+$('sysVol').oninput = e => { prefs.sysVol = +e.target.value; savePrefs(); setVolumes(); };
+function setVolumes(){ for (const a of adec.values()) if (a.gain) a.gain.gain.value = (a.type === 'mic' ? prefs.micVol : prefs.sysVol) / 100; }
+
+function toggleFs(){ if (document.fullscreenElement) document.exitFullscreen(); else $('stage').requestFullscreen().catch(() => {}); }
+$('fsBtn').onclick = toggleFs;
+$('main').addEventListener('dblclick', toggleFs);
+const corners = ['br', 'bl', 'tl', 'tr']; let corner = 0;
+$('pip').onclick = () => { $('pip').classList.remove(corners[corner]); corner = (corner + 1) % 4; $('pip').classList.add(corners[corner]); };
+
+document.addEventListener('keydown', e => {
+  if (!joined || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k >= '1' && k <= '9'){ const s = screenList()[+k - 1]; if (s) selectScreen(s.id); }
+  else if (k === 'f') toggleFs();
+  else if (k === 'm') $('micBtn').click();
+  else if (k === 'd') $('sysBtn').click();
+  else if (k === 'w') $('camBtn').click();
+  else if (k === 'q') $('qBtn').click();
+});
+
+// Leisten ausblenden, wenn die Maus still ist
+let idleT;
+function wake(){ $('stage').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (online) $('stage').classList.add('idle'); }, 3000); }
+['mousemove', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
+wake();
+
+// Statistik
+setInterval(() => {
+  kbpsIn = Math.round(bytesIn * 8 / 1000); bytesIn = 0;
+  const mv = mainVideoTrack(); const d = mv && vdec.get(mv.id);
+  const fps = d ? d.frames : 0; for (const v of vdec.values()) v.frames = 0;
+  const res = d && d.got ? d.canvas.width + '×' + d.canvas.height : '';
+  const lagTxt = d && d.lag > 150 ? '+' + Math.round(d.lag) + ' ms Stau' : '';
+  $('stats').textContent = joined && online ? [res, fps ? fps + ' FPS' : '', (kbpsIn / 1000).toFixed(1) + ' Mbit/s', rtt != null ? 'Ping ' + rtt + ' ms' : '', lagTxt].filter(Boolean).join(' · ') : '';
+  renderQuality();
+}, 1000);
+
+render();
+</script>
+</body>
+</html>

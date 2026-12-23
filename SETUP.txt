@@ -1,0 +1,60 @@
+================================================================
+ MoonStreamBot - Repo auf GitHub veroeffentlichen (einmalig)
+================================================================
+
+1) Leeres Repo auf GitHub anlegen
+   - https://github.com/new
+   - Name z.B. "MoonStreamBot"
+   - OHNE README/License/gitignore (die liegen schon hier)
+
+2) In diesem Ordner eine PowerShell/Terminal oeffnen und eingeben
+   (OWNER = dein GitHub-Nutzername, NAME = Repo-Name):
+
+   git init -b main
+   git add .
+   git commit -m "Initial commit: MoonStreamBot v1.2.0"
+   git remote add origin https://github.com/sayamuhbani59-collab/MoonStreamBot.git
+   git push -u origin main
+
+3) Erstes Release bauen lassen (loest den Workflow aus):
+
+   git tag v1.2.0
+   git push origin v1.2.0
+
+   -> Actions baut auf einem Windows-Runner die EXE,
+      haengt sie an ein automatisch erstelltes Release.
+      Dauer: ca. 3-5 Minuten.
+
+4) Im MoonStreamBot auf deinem PC den Repo-Namen eintragen:
+
+   MoonStreamBot.exe --setup
+
+   Beim Punkt "GitHub-Repo fuer Auto-Update": OWNER/NAME eintragen.
+
+5) Ab jetzt laufen alle Updates so:
+
+   a) Code aendern
+   b) Version in  bot/__init__.py  erhoehen (z.B. "1.3.0")
+   c) CHANGELOG.md erweitern
+   d) git commit + tag:
+
+      git commit -am "Release v1.3.0"
+      git tag v1.3.0
+      git push origin main --tags
+
+   e) GitHub Actions baut und published.
+   f) Der Bot zieht sich das Update binnen 60 min selbst
+      (oder sofort via Discord: /update jetzt).
+
+================================================================
+ WICHTIG
+================================================================
+
+- Der Bot-TOKEN liegt NICHT im Repo. Er wird mit Windows DPAPI
+  neben der EXE verschluesselt (MoonStreamBot-Daten/bot_konfig.json).
+- cloudflared.exe wird vom Workflow waehrend des Builds geladen
+  (nicht im Repo).
+- Bei ersten Commit NICHTS aus "MoonStreamBot-Daten" committen -
+  siehe .gitignore (ist schon richtig eingestellt).
+
+================================================================

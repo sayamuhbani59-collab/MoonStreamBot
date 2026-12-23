@@ -1,0 +1,70 @@
+===========================================================
+         BROWSER-STREAM  -  Bildschirm teilen per Link
+===========================================================
+
+Damit kannst du deinen Bildschirm (und Ton/Mikro/Webcam) teilen.
+Deine Zuschauer öffnen einfach einen Link im Browser - sie müssen
+NICHTS installieren und kein Konto haben.
+
+
+-----------------------------------------------------------
+ SO STARTEST DU
+-----------------------------------------------------------
+
+1. Doppelklick auf "Stream starten".
+2. Kurz warten. Beim allerersten Mal wird ein kleines Hilfsprogramm
+   von Cloudflare geladen (~55 MB) - das ist normal und einmalig.
+3. Dein Link erscheint:
+   - OHNE Discord: in einem kleinen Fenster ("Dein Stream-Link").
+   - MIT Discord: automatisch in deinem Discord-Kanal.
+4. Schick den Link an deine Freunde. Sie öffnen ihn im Browser und sehen dich.
+
+Beenden: Doppelklick auf "Stream beenden".
+
+
+-----------------------------------------------------------
+ PASSWORT
+-----------------------------------------------------------
+
+In "Einstellungen.txt" kannst du bei PASSWORT= ein Passwort setzen.
+Dann müssen deine Zuschauer es einmal eingeben. Leer = kein Passwort
+(jeder mit dem Link kann zuschauen).
+
+
+-----------------------------------------------------------
+ WAS DEINE ZUSCHAUER KÖNNEN
+-----------------------------------------------------------
+
+- Selbst auswählen, welchen deiner Bildschirme sie sehen.
+- Dein Mikro und deinen Desktop-Ton an-/ausschalten.
+- Zwischen "HD" und "Sparsam" wählen, wenn die Verbindung schwach ist.
+
+
+-----------------------------------------------------------
+ DISCORD (FREIWILLIG)
+-----------------------------------------------------------
+
+Du brauchst kein Discord. Wenn du willst, dass der Link automatisch
+in einen Discord-Kanal kommt, trag in "Einstellungen.txt" einen
+Webhook ein (einfachste Variante - Anleitung steht in der Datei).
+
+Mit einem eigenen Bot gibt es sogar Knöpfe in Discord, mit denen
+der Stream gestartet/beendet werden kann. Auch das steht in
+"Einstellungen.txt" erklärt.
+
+
+-----------------------------------------------------------
+ WICHTIG / GUT ZU WISSEN
+-----------------------------------------------------------
+
+- Braucht Windows 10/11 und Microsoft Edge oder Google Chrome.
+- Es wird NICHTS installiert und KEINE Admin-Rechte gebraucht.
+- Alles läuft nur, solange du streamst. Dein PC muss anbleiben,
+  solange jemand zuschaut.
+- Setz ein Passwort, wenn nicht jeder mit dem Link zuschauen soll.
+- Wenn Cloudflare gerade keinen Link gibt, wird automatisch ein
+  Ersatz (Pinggy) genutzt. Bei Pinggy steht deine IP-Adresse im Link
+  und deine Freunde müssen beim Öffnen einmal auf "Enter site" klicken.
+- Es wird nichts in deine Zwischenablage geschrieben.
+
+Viel Spaß!

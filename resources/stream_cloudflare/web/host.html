@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streamer – Browser-Stream</title>
+<style>
+  :root{
+    --bg:#0d0e12; --panel:#15171d; --panel2:#1b1e26; --line:#272b36; --text:#e9eaf0; --mut:#8a8fa0;
+    --acc:#7c5cff; --acc2:#9b84ff; --live:#ff3b5c; --ok:#2fd27a; --warn:#ffb020;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);background:#101217;position:sticky;top:0;z-index:5}
+  .brand{font-weight:700;font-size:16px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}
+  .dot.live{background:var(--live);box-shadow:0 0 0 0 rgba(255,59,92,.6);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,59,92,.55)}70%{box-shadow:0 0 0 9px rgba(255,59,92,0)}100%{box-shadow:0 0 0 0 rgba(255,59,92,0)}}
+  .pill{padding:4px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--mut);font-size:12.5px}
+  .pill.ok{color:var(--ok);border-color:#1f4d36}
+  .pill.bad{color:var(--live);border-color:#5a2230}
+  .spacer{flex:1}
+  main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:18px;padding:18px 22px;max-width:1400px;margin:0 auto}
+  @media (max-width:980px){main{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:18px;min-width:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card h2{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mut);font-weight:600;display:flex;align-items:center;gap:8px}
+  .card h2 .count{color:var(--text);background:var(--panel2);border:1px solid var(--line);padding:0 8px;border-radius:999px;letter-spacing:0}
+  .linkbox{display:flex;gap:8px;align-items:stretch}
+  .url{flex:1;min-width:0;background:#0b0c10;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:600 15px/1.2 Consolas,monospace;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .url.wait{color:var(--mut);font-weight:400}
+  button,.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:9px 14px;font:600 13.5px "Segoe UI",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px;text-decoration:none;white-space:nowrap}
+  button:hover,.btn:hover{border-color:#3a3f4d;background:#222632}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  button.primary:hover{background:var(--acc2)}
+  button.danger{color:#ff8197}
+  button.on{background:#183626;border-color:#22583b;color:#7ff0b0}
+  button.off{background:#3a1820;border-color:#6a2635;color:#ff9aac}
+  button:disabled{opacity:.45;cursor:default}
+  .hint{color:var(--mut);font-size:12.8px;margin-top:10px}
+  .hint b{color:#c8cad6}
+  .screens{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .src{background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .src video{width:100%;aspect-ratio:16/9;background:#000;object-fit:contain;display:block}
+  .src .body{padding:10px;display:flex;flex-direction:column;gap:8px}
+  .src .row{display:flex;gap:8px;align-items:center}
+  .src input{flex:1;min-width:0}
+  .meta{font-size:12px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap}
+  .meta .live{color:var(--live);font-weight:600}
+  input[type=text],select{background:#0b0c10;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 10px;font:13.5px "Segoe UI",system-ui,sans-serif;outline:none}
+  input[type=text]:focus,select:focus{border-color:var(--acc)}
+  select{max-width:100%}
+  .add{border:2px dashed #343948;background:transparent;border-radius:12px;min-height:150px;justify-content:center;flex-direction:column;color:var(--mut);font-size:14px}
+  .add:hover{border-color:var(--acc);color:var(--text);background:rgba(124,92,255,.06)}
+  .add .plus{font-size:30px;line-height:1;color:var(--acc2)}
+  .dev{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start}
+  .dev video{width:150px;aspect-ratio:16/9;border-radius:10px;background:#000;object-fit:cover}
+  .dev .ctl{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .meter{height:8px;background:#0b0c10;border:1px solid var(--line);border-radius:99px;overflow:hidden;flex:1;min-width:120px}
+  .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),#c6f06a 70%,var(--warn));transition:width .06s linear}
+  .sep{height:1px;background:var(--line);margin:14px 0}
+  .viewer{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #20232c}
+  .viewer:last-child{border-bottom:0}
+  .ava{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;flex:none}
+  .viewer .nm{font-weight:600}
+  .viewer .what{font-size:12px;color:var(--mut)}
+  .empty{color:var(--mut);font-size:13px;padding:6px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid2 label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--mut)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#22252f;border:1px solid #343948;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:50;max-width:90vw}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .warnbox{background:#2a1d0b;border:1px solid #5d4114;color:#ffd08a;border-radius:12px;padding:12px 14px;display:none}
+  ul.tips{margin:0;padding-left:18px;color:var(--mut);font-size:12.8px}
+  ul.tips li{margin:4px 0}
+  .other{display:flex;gap:8px;align-items:center;padding:8px 10px;margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;font-size:13px}
+  .other span{color:var(--mut)} .other .ok{color:var(--ok)}
+  body.auto #addScreen, body.auto #manualHint{display:none}
+  #autoHint{display:none} body.auto #autoHint{display:block}
+  #capBox{display:none}
+  body.capture main, body.capture #viewerPill{display:none}
+  body.capture #capBox{display:grid;place-items:center;min-height:70vh;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot" id="liveDot"></span> Browser-Stream <span style="color:var(--mut);font-weight:400">· Streamer</span></div>
+  <span class="pill" id="srvPill">Verbinde…</span>
+  <div class="spacer"></div>
+  <span class="pill" id="viewerPill">0 Zuschauer</span>
+</header>
+
+<main>
+  <div class="col">
+    <div class="warnbox" id="browserWarn">
+      Dieser Browser kann nicht streamen. Bitte öffne diese Seite in <b>Google Chrome</b> oder <b>Microsoft Edge</b>.
+    </div>
+
+    <section class="card">
+      <h2>Link für deine Freunde</h2>
+      <div class="linkbox">
+        <div class="url wait" id="url">Cloudflare-Tunnel wird gestartet…</div>
+        <button class="primary" id="copyBtn" disabled>Kopieren</button>
+        <a class="btn" id="openBtn" target="_blank" rel="noopener" style="pointer-events:none;opacity:.45">Öffnen</a>
+      </div>
+      <div class="hint">Schick den Link z.&nbsp;B. in Discord. Jeder mit dem Link kann zuschauen. Der Link ändert sich bei jedem Start.</div>
+    </section>
+
+    <section class="card">
+      <h2>Bildschirme <span class="count" id="screenCount">0</span></h2>
+      <div class="screens" id="screens">
+        <button class="add" id="addScreen"><span class="plus">+</span>Monitor hinzufügen</button>
+      </div>
+      <div id="others"></div>
+      <div class="hint" id="autoHint">Alle Monitore, Mikro, Webcam und Desktop-Ton werden automatisch geteilt. Du musst nichts machen.</div>
+      <div class="hint" id="manualHint">Für jeden Monitor einmal auf <b>„Monitor hinzufügen“</b> klicken und im Fenster unter <b>„Gesamter Bildschirm“</b> den Monitor wählen.
+        Haken bei <b>„Systemaudio teilen“</b> setzen, damit die Zuschauer auch den PC-Ton hören. Die Zuschauer entscheiden selbst, welchen Monitor sie sehen.</div>
+    </section>
+
+    <section class="card">
+      <h2>Webcam</h2>
+      <div class="dev">
+        <video id="camPreview" muted playsinline autoplay></video>
+        <div class="ctl">
+          <div class="line">
+            <button id="camBtn">Webcam: aus</button>
+            <select id="camSel"><option value="">– keine Webcam gefunden –</option></select>
+          </div>
+          <div class="meta" id="camMeta"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Ton</h2>
+      <div class="line" style="margin-bottom:10px">
+        <button id="micBtn">Mikro: aus</button>
+        <select id="micSel" style="flex:1"><option value="">– kein Mikrofon –</option></select>
+      </div>
+      <div class="line"><span style="color:var(--mut);font-size:12.5px;width:60px">Pegel</span><div class="meter"><i id="micLevel"></i></div></div>
+      <div class="meta" id="micMeta" style="margin-top:6px"></div>
+      <div class="sep"></div>
+      <div class="line">
+        <button id="sysBtn" disabled>Desktop-Ton: nicht geteilt</button>
+        <span class="meta" id="sysMeta">Wird beim Hinzufügen eines Monitors mit „Systemaudio teilen“ aktiviert.</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2>Zuschauer <span class="count" id="viewerCount">0</span></h2>
+      <div id="viewers"><div class="empty">Noch niemand da. Schick den Link rum!</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Qualität</h2>
+      <div class="grid2">
+        <label>Auflösung
+          <select id="qRes">
+            <option value="0">Original</option>
+            <option value="1440">1440p</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="540">540p</option>
+          </select>
+        </label>
+        <label>Bilder pro Sekunde
+          <select id="qFps">
+            <option value="60">60 FPS</option>
+            <option value="30">30 FPS</option>
+            <option value="15">15 FPS</option>
+          </select>
+        </label>
+        <label style="grid-column:1/3">Bitrate pro Monitor (braucht so viel Upload pro Zuschauer)
+          <select id="qBr">
+            <option value="1.5">1,5 Mbit/s – sehr sparsam</option>
+            <option value="3">3 Mbit/s – sparsam</option>
+            <option value="5">5 Mbit/s – gut</option>
+            <option value="8">8 Mbit/s – sehr gut</option>
+            <option value="12">12 Mbit/s – maximal</option>
+          </select>
+        </label>
+      </div>
+      <div class="hint" id="encInfo">Kodiert wird nur, was gerade jemand anschaut.</div>
+    </section>
+
+    <section class="card">
+      <h2>Dein Name</h2>
+      <input type="text" id="hostName" maxlength="32" placeholder="z. B. Max" style="width:100%">
+      <div class="hint">Die Zuschauer sehen „<span id="namePreview">Stream</span>“.</div>
+    </section>
+
+    <section class="card">
+      <h2>Tipps</h2>
+      <ul class="tips">
+        <li>Diesen Tab offen lassen (er darf im Hintergrund sein). Das schwarze Fenster auch.</li>
+        <li>Ruckelt es bei Freunden? Bitrate oder Auflösung runter.</li>
+        <li>Jeder Zuschauer braucht etwa die Bitrate als Upload von deiner Leitung.</li>
+        <li>Wenn ihr gleichzeitig in Discord seid, hören die Zuschauer über „Desktop-Ton“ evtl. den Discord-Call mit – dann Desktop-Ton aus.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<div id="capBox"><div><h2 style="color:var(--text)">Automatische Erfassung</h2><p id="capInfo"></p><p>Dieses Fenster wird automatisch versteckt und geschlossen.</p></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const P = new URLSearchParams(location.search);
+const KEY = P.get('key') || '';
+// Modus: Hauptseite (Mikro, Webcam, Monitor 1) oder Zusatzfenster, das nur einen Monitor bzw. nur den Desktop-Ton erfasst
+const CAPTURE = P.get('capture') || '';
+const AUTO = P.has('auto') || !!CAPTURE;
+const MON = +(P.get('mon') || 1);
+const SLOT = CAPTURE || 'main';
+const ID_BASE = CAPTURE === 'audio' ? 240 : CAPTURE ? 40 * (+CAPTURE) : 1;
+const ID_COUNT = CAPTURE === 'audio' ? 15 : 39;
+if (CAPTURE) document.body.classList.add('capture');
+if (AUTO) document.body.classList.add('auto');
+const supported = 'MediaStreamTrackProcessor' in window && 'VideoEncoder' in window && 'AudioEncoder' in window;
+if (!supported) $('browserWarn').style.display = 'block';
+
+// ---------------------------------------------------------------- Einstellungen
+const settings = Object.assign({ maxH: 1080, fps: 60, mbps: 5, name: '' }, JSON.parse(localStorage.getItem('bs_host') || '{}'));
+function saveSettings(){ localStorage.setItem('bs_host', JSON.stringify(settings)); }
+$('qRes').value = String(settings.maxH); $('qFps').value = String(settings.fps); $('qBr').value = String(settings.mbps);
+$('hostName').value = settings.name;
+$('namePreview').textContent = settings.name ? settings.name + 's Stream' : 'Stream';
+$('qRes').onchange = e => { settings.maxH = +e.target.value; saveSettings(); };
+$('qFps').onchange = e => { settings.fps = +e.target.value; saveSettings(); };
+$('qBr').onchange = e => { settings.mbps = +e.target.value; saveSettings(); };
+$('hostName').oninput = e => {
+  settings.name = e.target.value.trim(); saveSettings();
+  $('namePreview').textContent = settings.name ? settings.name + 's Stream' : 'Stream';
+  clearTimeout(window._nt); window._nt = setTimeout(announce, 400);
+};
+
+function toast(msg, ms = 2600){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- Verbindung zum Server
+let ws = null, wsOpen = false, viewers = [];
+function connect(){
+  ws = new WebSocket(`ws://${location.host}/ws?role=host&slot=${SLOT}&key=${encodeURIComponent(KEY)}`);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { wsOpen = true; setPill(true); announce(); };
+  ws.onclose = () => {
+    wsOpen = false; setPill(false);
+    viewers = []; updateSubs(); renderViewers();
+    setTimeout(connect, 1500);
+  };
+  ws.onmessage = ev => {
+    if (typeof ev.data !== 'string') return;
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.t === 'url') showUrl(m.url);
+    else if (m.t === 'state') { viewers = m.viewers || []; updateSubs(); renderViewers(); }
+    else if (m.t === 'key') { const tr = tracks.get(m.track); if (tr) tr.forceKey = true; }
+    else if (m.t === 'all') { allTracks = m.tracks || []; renderOthers(); renderViewers(); renderDevices(); }
+  };
+}
+function send(obj){ if (wsOpen) ws.send(JSON.stringify(obj)); }
+function setPill(ok){
+  const p = $('srvPill');
+  p.textContent = ok ? 'Server verbunden' : 'Server getrennt – ist das schwarze Fenster noch offen?';
+  p.className = 'pill ' + (ok ? 'ok' : 'bad');
+}
+function showUrl(url){
+  if (!url) return;
+  $('url').textContent = url; $('url').classList.remove('wait');
+  $('copyBtn').disabled = false;
+  const o = $('openBtn'); o.href = url; o.style.pointerEvents = ''; o.style.opacity = '';
+}
+$('copyBtn').onclick = () => {
+  // Bewusst NICHT in die Zwischenablage schreiben - nur den Link markieren, Kopieren macht der Nutzer selbst mit Strg+C.
+  const r = document.createRange(); r.selectNode($('url'));
+  getSelection().removeAllRanges(); getSelection().addRange(r);
+  toast('Link markiert - mit Strg+C kopieren');
+};
+
+// ---------------------------------------------------------------- Spuren
+// tr = { id, kind:'video'|'audio', type:'screen'|'webcam'|'mic'|'system', label, media, subs, muted, encoder, ... }
+const tracks = new Map();
+let nextId = 0, allTracks = [];
+function allocId(){
+  for (let i = 0; i < ID_COUNT; i++){ const id = ID_BASE + nextId; nextId = (nextId + 1) % ID_COUNT; if (!tracks.has(id)) return id; }
+  throw new Error('zu viele Spuren');
+}
+
+function addTrack(o){
+  const tr = Object.assign({ id: allocId(), subs: 0, muted: false, encoder: null, decCfg: null, forceKey: true, lastKey: 0,
+                             bytes: 0, frames: 0, kbps: 0, fpsOut: 0, gen: 0 }, o);
+  tracks.set(tr.id, tr);
+  startLoop(tr);
+  return tr;
+}
+function removeTrack(id){
+  const tr = tracks.get(id); if (!tr) return;
+  tracks.delete(id);
+  tr.gen++;
+  try { tr.reader && tr.reader.cancel(); } catch {}
+  closeEncoder(tr); dropLastFrame(tr);
+  try { tr.media.stop(); } catch {}
+  if (tr.card) tr.card.remove();
+  // Desktop-Ton gehoert zum Monitor, mit dem er geteilt wurde
+  for (const t of [...tracks.values()]) if (t.parent === id) removeTrack(t.id);
+  announce(); renderAll();
+}
+function replaceMedia(tr, media){
+  tr.gen++;
+  try { tr.reader && tr.reader.cancel(); } catch {}
+  closeEncoder(tr); dropLastFrame(tr);
+  try { tr.media.stop(); } catch {}
+  tr.media = media; tr.forceKey = true;
+  startLoop(tr);
+}
+function startLoop(tr){
+  if (!supported) return;
+  if (tr.kind === 'video') videoLoop(tr, tr.gen); else audioLoop(tr, tr.gen);
+}
+function closeEncoder(tr){
+  if (tr.encoder){ try { tr.encoder.close(); } catch {} }
+  tr.encoder = null; tr.encKey = null;
+}
+function dropLastFrame(tr){
+  if (tr.lastFrame){ try { tr.lastFrame.close(); } catch {} tr.lastFrame = null; }
+}
+
+
+function announce(){
+  const list = [...tracks.values()].map(t => ({
+    id: t.id, kind: t.kind, type: t.type, label: t.label, on: !t.muted, parent: t.parent || 0,
+    cfg: t.decCfg
+  }));
+  send({ t: 'tracks', name: CAPTURE ? '' : settings.name, tracks: list });
+}
+
+function updateSubs(){
+  const counts = {};
+  for (const v of viewers) for (const id of v.subs) counts[id] = (counts[id] || 0) + 1;
+  for (const tr of tracks.values()){
+    const n = counts[tr.id] || 0;
+    if (tr.subs === 0 && n > 0) tr.forceKey = true;
+    tr.subs = n;
+  }
+  $('viewerPill').textContent = viewers.length + (viewers.length === 1 ? ' Zuschauer' : ' Zuschauer');
+  $('viewerCount').textContent = viewers.length;
+  $('liveDot').classList.toggle('live', viewers.length > 0 && tracks.size > 0);
+}
+
+// ---------------------------------------------------------------- Video kodieren
+const VCODECS = ['avc1.640034', 'avc1.4D0034', 'avc1.42E034', 'vp8'];
+const badCodecs = new Set();
+
+async function pickVideoConfig(w, h, fps, bitrate){
+  for (const codec of VCODECS){
+    if (badCodecs.has(codec)) continue;
+    const cfg = { codec, width: w, height: h, bitrate, framerate: fps, latencyMode: 'realtime' };
+    if (codec.startsWith('avc1')) cfg.avc = { format: 'annexb' };
+    try { const s = await VideoEncoder.isConfigSupported(cfg); if (s.supported) return cfg; } catch {}
+  }
+  return null;
+}
+
+function b64(buf){
+  const u = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+  return btoa(s);
+}
+
+function makeOutput(tr, isVideo){
+  return (chunk, meta) => {
+    if (meta && meta.decoderConfig){
+      const d = meta.decoderConfig;
+      const cfg = { codec: d.codec };
+      if (d.sampleRate) cfg.sampleRate = d.sampleRate;
+      if (d.numberOfChannels) cfg.numberOfChannels = d.numberOfChannels;
+      if (d.description) cfg.description = b64(d.description);
+      const js = JSON.stringify(cfg);
+      if (js !== tr.encKey){ tr.encKey = js; tr.decCfg = cfg; announce(); }
+    }
+    if (!wsOpen) return;
+    const buf = new Uint8Array(10 + chunk.byteLength);
+    buf[0] = tr.id;
+    buf[1] = (chunk.type === 'key' ? 1 : 0) | (isVideo ? 2 : 0);
+    new DataView(buf.buffer).setFloat64(2, chunk.timestamp, true);
+    chunk.copyTo(buf.subarray(10));
+    ws.send(buf);
+    tr.bytes += buf.length; tr.frames++;
+  };
+}
+
+async function setupVideoEncoder(tr, w, h, fps, bitrate){
+  if (tr.encoder){ try { tr.encoder.close(); } catch {} tr.encoder = null; tr.encKey = null; }
+  const cfg = await pickVideoConfig(w, h, fps, bitrate);
+  if (!cfg) throw new Error('Kein passender Video-Encoder');
+  const enc = new VideoEncoder({
+    output: makeOutput(tr, true),
+    error: e => {
+      console.warn('Encoder-Fehler', cfg.codec, e);
+      if (tr.encoder === enc){ tr.encoder = null; tr.encFail = (tr.encFail || 0) + 1; if (tr.encFail >= 2) badCodecs.add(cfg.codec); }
+    }
+  });
+  enc.configure(cfg);
+  tr.encoder = enc; tr.encW = w; tr.encH = h; tr.encFps = fps; tr.encBr = bitrate; tr.codec = cfg.codec;
+  tr.forceKey = true;
+}
+
+function scaleFrame(tr, frame, w, h){
+  if (!tr.canvas || tr.canvas.width !== w || tr.canvas.height !== h){
+    tr.canvas = new OffscreenCanvas(w, h);
+    tr.ctx = tr.canvas.getContext('2d', { alpha: false });
+    tr.ctx.imageSmoothingQuality = 'high';
+  }
+  tr.ctx.drawImage(frame, 0, 0, w, h);
+  const init = { timestamp: frame.timestamp };
+  if (frame.duration) init.duration = frame.duration;
+  return new VideoFrame(tr.canvas, init);
+}
+
+// Ein Bild kodieren und senden. Gibt das Bild in jedem Fall frei.
+async function encodeVideoFrame(tr, frame, gen){
+  try {
+    const webcam = tr.type === 'webcam', low = tr.type === 'screenlow';
+    const fps = webcam || low ? Math.min(30, settings.fps) : settings.fps;
+    const w = frame.displayWidth, h = frame.displayHeight;
+    const maxH = webcam ? 720 : low ? 540 : settings.maxH;
+    let tw = w, th = h;
+    if (maxH && th > maxH){ tw = Math.round(w * maxH / h); th = maxH; }
+    if (tw > 3840){ th = Math.round(th * 3840 / tw); tw = 3840; }
+    tw -= tw % 2; th -= th % 2;
+    const bitrate = Math.round((webcam ? Math.min(1.5, settings.mbps) : low ? Math.min(1, settings.mbps) : settings.mbps) * 1e6);
+
+    if (!tr.encoder || tr.encoder.state !== 'configured' || tr.encW !== tw || tr.encH !== th || tr.encFps !== fps || tr.encBr !== bitrate){
+      await setupVideoEncoder(tr, tw, th, fps, bitrate);
+      if (gen !== tr.gen || tr.subs <= 0){ closeEncoder(tr); return; }
+    }
+    const enc = tr.encoder;
+    // Hardware-Encoder halten oft ein paar Bilder zurueck; erst bei echtem Stau Bilder auslassen
+    if (!enc || enc.encodeQueueSize > 8) return;
+
+    let input = frame;
+    if (tw !== w || th !== h) input = scaleFrame(tr, frame, tw, th);
+    const now = performance.now();
+    let keyFrame = false;
+    if (tr.forceKey || now - tr.lastKey > 4000){ keyFrame = true; tr.forceKey = false; tr.lastKey = now; }
+    tr.lastSentAt = now;
+    enc.encode(input, { keyFrame });
+    if (input !== frame) input.close();
+  } catch (e){
+    console.warn('Video-Fehler', e);
+    closeEncoder(tr);
+    await sleep(500);
+  } finally {
+    try { frame.close(); } catch {}
+  }
+}
+
+async function videoLoop(tr, gen){
+  const reader = new MediaStreamTrackProcessor({ track: tr.media }).readable.getReader();
+  tr.reader = reader;
+  let lastTs = -Infinity;
+  while (gen === tr.gen){
+    let r;
+    try { r = await reader.read(); } catch { break; }
+    if (r.done) break;
+    const frame = r.value;
+    if (gen !== tr.gen){ frame.close(); break; }
+    // letztes Bild immer merken: bei unbewegtem Bildschirm liefert Chrome kaum neue Bilder
+    if (tr.lastFrame) tr.lastFrame.close();
+    tr.lastFrame = frame.clone(); tr.lastFrameTs = frame.timestamp; tr.lastFrameWall = performance.now();
+
+    if (tr.subs <= 0 || !wsOpen || tr.muted){
+      frame.close();
+      if (tr.encoder && tr.subs <= 0) closeEncoder(tr);
+      continue;
+    }
+    const fps = tr.type === 'webcam' || tr.type === 'screenlow' ? Math.min(30, settings.fps) : settings.fps;
+    if (frame.timestamp - lastTs < 1e6 / fps - 4000){ frame.close(); continue; }
+    lastTs = frame.timestamp;
+    tr.busy = true;
+    await encodeVideoFrame(tr, frame, gen);
+    tr.busy = false;
+  }
+}
+
+// Wartet ein Zuschauer auf ein Bild, der Bildschirm bewegt sich aber nicht: letztes Bild erneut als Keyframe schicken
+setInterval(async () => {
+  const now = performance.now();
+  for (const tr of tracks.values()){
+    if (tr.kind !== 'video' || !tr.forceKey || !tr.lastFrame || tr.busy || tr.subs <= 0 || !wsOpen || tr.muted) continue;
+    if (now - (tr.lastSentAt || 0) < 300) continue;
+    // Zeitstempel im Takt der echten Zeit weiterfuehren (fuer die Verzoegerungsmessung beim Zuschauer)
+    tr.lastFrameTs += Math.max(1000, (now - (tr.lastFrameWall || now)) * 1000); tr.lastFrameWall = now;
+    const f = new VideoFrame(tr.lastFrame, { timestamp: tr.lastFrameTs });
+    tr.busy = true;
+    await encodeVideoFrame(tr, f, tr.gen);
+    tr.busy = false;
+  }
+}, 200);
+
+// ---------------------------------------------------------------- Audio kodieren
+function setupAudioEncoder(tr, sampleRate, channels){
+  closeEncoder(tr);
+  const enc = new AudioEncoder({
+    output: makeOutput(tr, false),
+    error: e => { console.warn('Audio-Encoder-Fehler', e); if (tr.encoder === enc) tr.encoder = null; }
+  });
+  enc.configure({ codec: 'opus', sampleRate, numberOfChannels: channels, bitrate: tr.type === 'mic' ? 64000 : 128000 });
+  tr.encoder = enc; tr.encSR = sampleRate; tr.encCh = channels;
+}
+
+async function audioLoop(tr, gen){
+  const reader = new MediaStreamTrackProcessor({ track: tr.media }).readable.getReader();
+  tr.reader = reader;
+  while (gen === tr.gen){
+    let r;
+    try { r = await reader.read(); } catch { break; }
+    if (r.done) break;
+    const data = r.value;
+    try {
+      if (gen !== tr.gen || tr.subs <= 0 || !wsOpen || tr.muted){ data.close(); continue; }
+      if (!tr.encoder || tr.encoder.state !== 'configured' || tr.encSR !== data.sampleRate || tr.encCh !== data.numberOfChannels){
+        setupAudioEncoder(tr, data.sampleRate, data.numberOfChannels);
+      }
+      if (tr.encoder.encodeQueueSize < 20) tr.encoder.encode(data);
+      data.close();
+    } catch (e){
+      console.warn('Audio-Fehler', e);
+      try { data.close(); } catch {}
+      closeEncoder(tr);
+      await sleep(500);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Bildschirme
+function screenTracks(){ return [...tracks.values()].filter(t => t.type === 'screen'); }
+function systemTrack(){ return [...tracks.values()].find(t => t.type === 'system'); }
+
+// Bildschirm (und ggf. Desktop-Ton) holen. Mit den Startoptionen der .bat waehlt der Browser automatisch, ohne Klick.
+// opts.label: fester Name; opts.audioOnly: nur Desktop-Ton behalten; opts.onEnd: wird aufgerufen, wenn die Freigabe endet
+async function captureDisplay(opts = {}){
+  if (!supported){ toast('Bitte Chrome oder Edge benutzen.'); return false; }
+  const wantAudio = opts.audioOnly || (!systemTrack() && !opts.noAudio);
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { displaySurface: 'monitor', frameRate: { ideal: 60, max: 60 }, width: { max: 3840 }, height: { max: 2160 } },
+      audio: wantAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false } : false,
+      systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include'
+    });
+  } catch (e){
+    if (!opts.silent && e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('Konnte nicht teilen: ' + e.message, 4000);
+    return false;
+  }
+  const vt = stream.getVideoTracks()[0];
+  const at = stream.getAudioTracks()[0];
+  if (opts.audioOnly){
+    if (vt) vt.stop();
+    if (!at) return false;
+    const st = addTrack({ kind: 'audio', type: 'system', label: 'Desktop-Ton', media: at });
+    at.addEventListener('ended', () => { removeTrack(st.id); if (opts.onEnd) opts.onEnd(); });
+    announce(); renderAll();
+    return true;
+  }
+  const surface = (vt.getSettings && vt.getSettings().displaySurface) || 'monitor';
+  let label = opts.label;
+  if (!label){
+    const used = new Set(screenTracks().map(t => (t.label.match(/^Monitor (\d+)$/) || [])[1]).filter(Boolean).map(Number));
+    let n = 1; while (used.has(n)) n++;
+    label = surface === 'monitor' ? 'Monitor ' + n : surface === 'window' ? 'Fenster' : 'Browser-Tab';
+  }
+  try { vt.contentHint = 'motion'; } catch {}
+  const tr = addTrack({ kind: 'video', type: 'screen', label, media: vt, stream });
+  // sparsame Zweitversion fuer Zuschauer mit schwacher/weit entfernter Leitung (wird nur kodiert, wenn jemand sie braucht)
+  addTrack({ kind: 'video', type: 'screenlow', label: label + ' (sparsam)', media: vt.clone(), parent: tr.id });
+  vt.addEventListener('ended', () => { removeTrack(tr.id); if (opts.onEnd) opts.onEnd(); });
+  if (at){
+    const st = addTrack({ kind: 'audio', type: 'system', label: 'Desktop-Ton', media: at, parent: tr.id });
+    at.addEventListener('ended', () => removeTrack(st.id));
+  }
+  announce(); renderAll();
+  return true;
+}
+$('addScreen').onclick = () => captureDisplay();
+
+// Automatisch erfassen und bei Abbruch (z. B. Monitor kurz weg) neu versuchen
+async function autoCapture(opts){
+  for (;;){
+    const ended = new Promise(r => { opts.onEnd = r; });
+    if (await captureDisplay(Object.assign({ silent: true }, opts))){ await ended; await sleep(1500); }
+    else await sleep(5000);
+  }
+}
+
+function renderScreens(){
+  const box = $('screens'), addBtn = $('addScreen');
+  const list = screenTracks();
+  for (const tr of list){
+    if (!tr.card){
+      const c = document.createElement('div'); c.className = 'src';
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true;
+      v.srcObject = new MediaStream([tr.media]);
+      const body = document.createElement('div'); body.className = 'body';
+      const row = document.createElement('div'); row.className = 'row';
+      const inp = document.createElement('input'); inp.type = 'text'; inp.value = tr.label; inp.maxLength = 30; inp.title = 'Name, den die Zuschauer sehen';
+      inp.oninput = () => { tr.label = inp.value.trim() || 'Monitor';
+        for (const t of tracks.values()) if (t.parent === tr.id && t.type === 'screenlow') t.label = tr.label + ' (sparsam)'; clearTimeout(tr._lt); tr._lt = setTimeout(announce, 300); };
+      const rm = document.createElement('button'); rm.className = 'danger'; rm.textContent = 'Entfernen';
+      rm.onclick = () => removeTrack(tr.id);
+      row.append(inp, rm);
+      const meta = document.createElement('div'); meta.className = 'meta';
+      body.append(row, meta);
+      c.append(v, body);
+      tr.card = c; tr.metaEl = meta;
+    }
+    if (tr.card.parentNode !== box) box.insertBefore(tr.card, addBtn);
+  }
+  renderOthers();
+}
+
+// ---------------------------------------------------------------- Webcam & Mikro
+let camTrack = null, micTrack = null;
+let camDeviceId = localStorage.getItem('bs_cam') || '';
+let micDeviceId = localStorage.getItem('bs_mic') || '';
+let micMuted = localStorage.getItem('bs_micmuted') === '1';
+let camWanted = localStorage.getItem('bs_camoff') !== '1';
+
+async function refreshDevices(){
+  let devs = [];
+  try { devs = await navigator.mediaDevices.enumerateDevices(); } catch {}
+  const cams = devs.filter(d => d.kind === 'videoinput'), mics = devs.filter(d => d.kind === 'audioinput');
+  fillSelect($('camSel'), cams, camTrack ? camTrack.media.getSettings().deviceId : camDeviceId, 'Webcam', '– keine Webcam gefunden –');
+  fillSelect($('micSel'), mics, micTrack ? micTrack.media.getSettings().deviceId : micDeviceId, 'Mikrofon', '– kein Mikrofon gefunden –');
+  return { cams, mics };
+}
+function fillSelect(sel, list, current, word, none){
+  sel.innerHTML = '';
+  if (!list.length){ const o = new Option(none, ''); sel.add(o); sel.disabled = true; return; }
+  sel.disabled = false;
+  list.forEach((d, i) => sel.add(new Option(d.label || `${word} ${i + 1}`, d.deviceId)));
+  if (current && list.some(d => d.deviceId === current)) sel.value = current;
+}
+
+// Virtuelle Kameras (OBS, Veyra, ...) liefern oft nur Schwarz: automatisch nur echte Webcams nehmen
+const VIRTUAL_CAM = /virtual|obs|veyra|snap camera|xsplit|manycam|splitcam|vcam|e2esoft|youcam|camtwist/i;
+let camBusy = false, camLabelsProbed = false;
+async function ensureCam(){
+  if (!camWanted || camBusy || !supported || CAPTURE) return;
+  camBusy = true;
+  try {
+    let { cams } = await refreshDevices();
+    // Namen der Kameras sind erst nach einer Freigabe sichtbar: einmal kurz anfragen
+    if (cams.length && cams.some(c => !c.label) && !camLabelsProbed){
+      camLabelsProbed = true;
+      try { (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach(t => t.stop()); } catch {}
+      ({ cams } = await refreshDevices());
+    }
+    if (camTrack && camTrack.media.readyState === 'live') return;
+    const chosen = camDeviceId && cams.find(c => c.deviceId === camDeviceId && c.label && !VIRTUAL_CAM.test(c.label));
+    const real = cams.filter(c => c.label && !VIRTUAL_CAM.test(c.label));
+    const pick = chosen || real[0];
+    if (!pick){ if (camTrack) stopCam(); return; }
+    await startCam(pick.deviceId, true);
+  } finally { camBusy = false; }
+}
+
+async function startCam(deviceId, silent){
+  try {
+    const constraints = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    const id = deviceId || camDeviceId;
+    if (id) constraints.deviceId = deviceId ? { exact: deviceId } : { ideal: id };
+    const s = await navigator.mediaDevices.getUserMedia({ video: constraints });
+    const t = s.getVideoTracks()[0];
+    if (camTrack) replaceMedia(camTrack, t);
+    else camTrack = addTrack({ kind: 'video', type: 'webcam', label: 'Webcam', media: t });
+    $('camPreview').srcObject = new MediaStream([t]);
+    t.addEventListener('ended', () => { if (camTrack && camTrack.media === t){ stopCam(); setTimeout(ensureCam, 1500); } });
+    announce();
+  } catch (e){
+    console.warn('Webcam', e);
+    if (!silent && e.name !== 'NotFoundError') toast('Webcam: ' + (e.name === 'NotAllowedError' ? 'Zugriff verweigert' : e.name === 'NotReadableError' ? 'wird von einem anderen Programm benutzt' : e.message), 4000);
+  }
+  renderDevices();
+}
+function stopCam(){
+  if (camTrack){ removeTrack(camTrack.id); camTrack = null; }
+  $('camPreview').srcObject = null;
+  renderDevices();
+}
+$('camBtn').onclick = async () => {
+  if (camTrack){ camWanted = false; localStorage.setItem('bs_camoff', '1'); stopCam(); }
+  else { camWanted = true; localStorage.removeItem('bs_camoff'); await startCam(); await refreshDevices(); }
+};
+$('camSel').onchange = async e => { camDeviceId = e.target.value; localStorage.setItem('bs_cam', camDeviceId); if (camTrack) await startCam(camDeviceId); };
+
+async function startMic(){
+  try {
+    const constraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    if (micDeviceId) constraints.deviceId = { ideal: micDeviceId };
+    const s = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+    const t = s.getAudioTracks()[0];
+    if (micTrack) replaceMedia(micTrack, t);
+    else micTrack = addTrack({ kind: 'audio', type: 'mic', label: 'Mikrofon', media: t, muted: micMuted });
+    attachMeter(t);
+    announce();
+  } catch (e){
+    console.warn('Mikro', e);
+    if (e.name !== 'NotFoundError') toast('Mikrofon: ' + (e.name === 'NotAllowedError' ? 'Zugriff verweigert' : e.message), 4000);
+  }
+  renderDevices();
+}
+$('micBtn').onclick = () => {
+  if (!micTrack){ startMic(); return; }
+  micMuted = !micMuted; micTrack.muted = micMuted;
+  localStorage.setItem('bs_micmuted', micMuted ? '1' : '0');
+  announce(); renderDevices();
+};
+$('micSel').onchange = async e => { micDeviceId = e.target.value; localStorage.setItem('bs_mic', micDeviceId); if (micTrack) await startMic(); };
+
+$('sysBtn').onclick = () => {
+  const s = systemTrack(); if (!s) return;
+  s.muted = !s.muted; announce(); renderDevices();
+};
+
+// Pegelanzeige
+let actx = null, analyser = null, meterSrc = null;
+function attachMeter(track){
+  try {
+    if (!actx){ actx = new AudioContext(); analyser = actx.createAnalyser(); analyser.fftSize = 512; meterLoop(); }
+    if (meterSrc) meterSrc.disconnect();
+    meterSrc = actx.createMediaStreamSource(new MediaStream([track]));
+    meterSrc.connect(analyser);
+  } catch {}
+}
+document.addEventListener('pointerdown', () => { if (actx && actx.state === 'suspended') actx.resume(); });
+function meterLoop(){
+  const buf = new Float32Array(512);
+  const tick = () => {
+    analyser.getFloatTimeDomainData(buf);
+    let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+    const db = 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-8);
+    const pct = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+    $('micLevel').style.width = (micTrack && !micTrack.muted ? pct : 0) + '%';
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function renderDevices(){
+  const cb = $('camBtn');
+  cb.textContent = camTrack ? 'Webcam: an' : 'Webcam: aus'; cb.className = camTrack ? 'on' : 'off';
+  const mb = $('micBtn');
+  if (!micTrack){ mb.textContent = 'Mikro: aus'; mb.className = 'off'; }
+  else { mb.textContent = micTrack.muted ? 'Mikro: stumm' : 'Mikro: an'; mb.className = micTrack.muted ? 'off' : 'on'; }
+  const s = systemTrack(), sb = $('sysBtn');
+  const sOther = !s && allTracks.find(t => t.type === 'system');
+  if (sOther){ sb.disabled = true; sb.textContent = 'Desktop-Ton: an (automatisch)'; sb.className = 'on'; }
+  else if (!s){ sb.disabled = true; sb.textContent = 'Desktop-Ton: nicht geteilt'; sb.className = ''; $('sysMeta').textContent = 'Wird beim Hinzufügen eines Monitors mit „Systemaudio teilen“ aktiviert.'; }
+  else { sb.disabled = false; sb.textContent = s.muted ? 'Desktop-Ton: aus' : 'Desktop-Ton: an'; sb.className = s.muted ? 'off' : 'on'; }
+}
+
+// ---------------------------------------------------------------- Zuschauerliste & Statistik
+const COLORS = ['#7c5cff', '#ff5c8a', '#2fd27a', '#ffb020', '#20b8ff', '#ff7a45', '#c05cff', '#3ad6c8'];
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function renderViewers(){
+  const box = $('viewers');
+  if (!viewers.length){ box.innerHTML = '<div class="empty">Noch niemand da. Schick den Link rum!</div>'; return; }
+  box.innerHTML = viewers.map(v => {
+    const what = v.subs.map(id => tracks.get(id) || allTracks.find(t => t.id === id)).filter(Boolean).map(t => t.label.replace(' (sparsam)', ' (Sparmodus)'));
+    const name = v.name || 'Zuschauer';
+    return `<div class="viewer"><div class="ava" style="background:${COLORS[v.id % COLORS.length]}">${esc(name[0].toUpperCase())}</div>
+      <div><div class="nm">${esc(name)}</div><div class="what">${what.length ? 'schaut: ' + esc(what.join(' · ')) : 'wählt gerade…'}</div></div></div>`;
+  }).join('');
+}
+
+function renderAll(){ renderScreens(); renderOthers(); renderDevices(); renderViewers(); updateSubs(); }
+
+// Monitore, die von den automatischen Zusatzfenstern erfasst werden
+function renderOthers(){
+  const box = $('others'); if (!box) return;
+  const counts = {};
+  for (const v of viewers) for (const id of v.subs) counts[id] = (counts[id] || 0) + 1;
+  const list = allTracks.filter(t => t.type === 'screen' && !tracks.has(t.id));
+  box.innerHTML = list.map(t => `<div class="other"><span class="ok">●</span> <b>${esc(t.label)}</b> <span>automatisch geteilt${counts[t.id] ? ' · ' + counts[t.id] + ' schau' + (counts[t.id] === 1 ? 't' : 'en') : ''}</span></div>`).join('');
+  const all = screenTracks().length + list.length;
+  $('screenCount').textContent = all;
+}
+
+setInterval(() => {
+  for (const tr of tracks.values()){
+    tr.kbps = Math.round(tr.bytes * 8 / 1000); tr.fpsOut = tr.frames; tr.bytes = 0; tr.frames = 0;
+    const info = tr.subs > 0
+      ? `<span class="live">● ${tr.subs} schaut${tr.subs === 1 ? '' : 'en'}</span><span>${tr.kind === 'video' ? (tr.encW ? tr.encW + '×' + tr.encH + ' · ' : '') + tr.fpsOut + ' FPS · ' : ''}${tr.kbps} kbit/s</span>${tr.codec && tr.kind === 'video' ? '<span>' + (tr.codec.startsWith('avc') ? 'H.264' : tr.codec.toUpperCase()) + '</span>' : ''}`
+      : '<span>niemand schaut – pausiert</span>';
+    if (tr.metaEl) tr.metaEl.innerHTML = info;
+    if (tr.type === 'webcam') $('camMeta').innerHTML = info;
+    if (tr.type === 'mic') $('micMeta').innerHTML = info;
+    if (tr.type === 'system') $('sysMeta').innerHTML = info;
+  }
+  if (!camTrack) $('camMeta').textContent = '';
+  if (!micTrack) $('micMeta').textContent = '';
+}, 1000);
+
+setInterval(() => send({ t: 'ping', ts: Date.now() }), 20000);
+
+// ---------------------------------------------------------------- Start
+(async function init(){
+  connect();
+  renderAll();
+  if (!supported) return;
+  if (CAPTURE){
+    $('capInfo').textContent = CAPTURE === 'audio' ? 'Erfasst den Desktop-Ton.' : 'Erfasst Monitor ' + CAPTURE + '.';
+    document.title = (CAPTURE === 'audio' ? 'Desktop-Ton' : 'Monitor ' + CAPTURE) + ' – Browser-Stream';
+    if (CAPTURE === 'audio') autoCapture({ audioOnly: true });
+    else autoCapture({ label: 'Monitor ' + CAPTURE, noAudio: true });
+    return;
+  }
+  const { cams, mics } = await refreshDevices();
+  if (mics.length) await startMic();
+  await ensureCam();
+  await refreshDevices();
+  // Webcam ein-/ausgesteckt: automatisch starten bzw. entfernen
+  navigator.mediaDevices.addEventListener('devicechange', () => setTimeout(ensureCam, 800));
+  setInterval(ensureCam, 10000);   // z. B. wenn die Kamera vorher von einem anderen Programm belegt war
+  if (AUTO) autoCapture({ label: 'Monitor ' + MON, noAudio: P.has('sysaudio') ? false : true });
+})();
+</script>
+</body>
+</html>

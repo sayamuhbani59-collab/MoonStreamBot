@@ -1,0 +1,20 @@
+# Einstellungen fuer den Browser-Stream
+# Diese Datei wird vom MoonStreamBot automatisch beschrieben.
+# Discord-Token NICHT hier eintragen - der Bot verwaltet ihn selbst (verschluesselt).
+
+# Passwort fuer die Zuschauer (leer = kein Passwort)
+PASSWORT=
+
+# Discord-Felder werden vom Bot selbst gesetzt - leer lassen!
+DISCORD_TOKEN=
+DISCORD_SERVER=
+DISCORD_KANAL=
+
+# Dein Name in der Discord-Nachricht (leer = Windows-Benutzername)
+NAME=
+
+# Eigene IP-Adresse in der Discord-Nachricht zeigen (ja/nein)
+IP_ZEIGEN=ja
+
+# Code fuer den Stopp-Knopf (leer = Knopf aus)
+STOPP_CODE=

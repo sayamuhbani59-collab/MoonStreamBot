@@ -1,0 +1,35 @@
+# ============ Einstellungen für den Browser-Stream ============
+# Nach einer Änderung einfach speichern und den Stream neu starten.
+# Diese Datei enthält KEINE Geheimnisse von jemand anderem - sie ist für dich.
+
+# Passwort für die Zuschauer (leer lassen = kein Passwort, jeder mit dem Link kann zuschauen)
+PASSWORT=
+
+# Dein Name (leer = dein Windows-Benutzername). Wird angezeigt, wenn du Discord nutzt.
+NAME=
+
+# Der Code für den Knopf "Stream beenden" in Discord wird beim ersten Start automatisch
+# erzeugt und hier unten eingetragen. Nur DU solltest ihn kennen.
+
+
+# ======================= Discord (freiwillig) =======================
+# Discord ist NICHT nötig. Ohne Discord erscheint dein Link in einem kleinen Fenster.
+# Mit Discord wird der Link automatisch in einen Kanal gepostet.
+
+# --- Variante A (am einfachsten): Webhook ---
+# Postet den Link automatisch in EINEN Kanal. So bekommst du ihn:
+#   Discord -> dein Kanal -> Zahnrad (Kanal bearbeiten) -> Integrationen ->
+#   Webhooks -> "Neuer Webhook" -> "Webhook-URL kopieren" -> hier einfügen.
+DISCORD_WEBHOOK=
+
+# --- Variante B (mehr Komfort): eigener Bot ---
+# Damit gibt es in Discord Knöpfe zum Starten/Beenden. Du brauchst einen eigenen Bot
+# (discord.com/developers) mit Token, und die Server-ID (Rechtsklick auf den Server -> "Server-ID kopieren").
+DISCORD_TOKEN=
+DISCORD_SERVER=
+# Kanal (Name oder ID). Leer = automatisch: Kanal mit "stream" im Namen, sonst der erste Textkanal.
+DISCORD_KANAL=
+
+# Deine IP-Adresse in der Discord-Nachricht zeigen (ja/nein).
+# Standard "nein" zum Schutz deiner Privatsphäre. Wer deine IP hat, kann z.B. deine Leitung stören.
+IP_ZEIGEN=nein
