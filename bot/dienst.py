@@ -5,14 +5,18 @@ import subprocess
 
 
 def _run_ps(cmd: str, timeout: int = 15) -> tuple[int, str, str]:
+    # UTF-8 fuer PowerShell-Ausgabe erzwingen, sonst scheitert .decode() bei
+    # Umlauten in Dienst-/Programmnamen und stdout wird None.
+    full = f"$OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8; {cmd}"
     r = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", full],
         capture_output=True,
-        text=True,
         timeout=timeout,
         creationflags=0x08000000,
+        encoding="utf-8",
+        errors="replace",
     )
-    return r.returncode, r.stdout.strip(), r.stderr.strip()
+    return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
 
 
 def status(name: str) -> dict | None:

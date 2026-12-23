@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.2.1] - 2026-12-23
+
+### Behoben
+- `/dienst liste` scheiterte bei Dienstnamen mit Umlauten
+  (PowerShell-Output war nicht UTF-8). PS-Ausgabe wird jetzt
+  explizit als UTF-8 gelesen.
+
 ## [1.2.0] - 2026-12-23
 
 ### Hinzugefügt
