@@ -100,14 +100,11 @@ def _cleanup_alt() -> None:
 
 
 def installiere_und_neu_starten(neue_exe: Path) -> None:
-    """Tauscht die laufende EXE gegen `neue_exe` aus und startet den Bot neu.
+    """Swap the running EXE with `neue_exe` and respawn.
 
-    Erzeugt dafuer eine temporaere .cmd, die:
-      1) kurz wartet, bis die laufende EXE frei ist,
-      2) die laufende EXE nach ...MoonStreamBot.old.exe umbenennt,
-      3) die neue EXE an deren Stelle legt,
-      4) die neue EXE startet,
-      5) sich selbst loescht.
+    Uses a PowerShell helper (Start-Process is far more reliable than cmd's
+    `start` from a detached subprocess; the old cmd-based variant silently
+    failed to respawn on some systems in v1.2.x).
     """
     if not ist_gepackt():
         raise RuntimeError("Auto-Update nur in der gepackten EXE moeglich.")
@@ -116,29 +113,38 @@ def installiere_und_neu_starten(neue_exe: Path) -> None:
     cwd = exe.parent
     alt = exe.with_suffix(".old.exe")
     neu_quelle = neue_exe.resolve()
-    neu_quelle_s = str(neu_quelle)
-    exe_s = str(exe)
-    alt_s = str(alt)
 
-    cmd_path = Path(tempfile.gettempdir()) / f"moonstream_update_{os.getpid()}.cmd"
+    def q(p: Path | str) -> str:
+        # PowerShell: Single-quoted literal path, double any embedded quote.
+        return "'" + str(p).replace("'", "''") + "'"
+
+    ps_path = Path(tempfile.gettempdir()) / f"moonstream_update_{os.getpid()}.ps1"
     skript = (
-        "@echo off\r\n"
-        "timeout /t 2 /nobreak >nul\r\n"
-        f'if exist "{alt_s}" del /f /q "{alt_s}"\r\n'
-        f'ren "{exe_s}" "{alt.name}"\r\n'
-        f'move /y "{neu_quelle_s}" "{exe_s}" >nul\r\n'
-        f'start "" "{exe_s}"\r\n'
-        f'del "%~f0"\r\n'
+        "$ErrorActionPreference = 'Continue'\r\n"
+        "Start-Sleep -Seconds 2\r\n"
+        f"if (Test-Path -LiteralPath {q(alt)}) {{ Remove-Item -Force -LiteralPath {q(alt)} }}\r\n"
+        "for ($i = 0; $i -lt 30; $i++) {\r\n"
+        f"    try {{ Rename-Item -LiteralPath {q(exe)} -NewName {q(alt.name)} -ErrorAction Stop; break }}\r\n"
+        "    catch { Start-Sleep -Milliseconds 500 }\r\n"
+        "}\r\n"
+        f"Move-Item -Force -LiteralPath {q(neu_quelle)} -Destination {q(exe)}\r\n"
+        f"Start-Process -FilePath {q(exe)} -WorkingDirectory {q(cwd)}\r\n"
+        f"Remove-Item -Force -LiteralPath {q(ps_path)}\r\n"
     )
-    cmd_path.write_text(skript, encoding="utf-8")
+    ps_path.write_text(skript, encoding="utf-8")
 
     subprocess.Popen(
-        ["cmd.exe", "/c", str(cmd_path)],
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy", "Bypass",
+            "-File", str(ps_path),
+        ],
         cwd=str(cwd),
         creationflags=0x00000008 | 0x08000000,  # DETACHED | NO_WINDOW
         close_fds=True,
     )
-    # Eigenen Prozess beenden, der Helper uebernimmt.
     os._exit(0)
 
 

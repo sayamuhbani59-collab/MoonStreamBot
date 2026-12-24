@@ -3,6 +3,91 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.5.0] - 2026-12-24
+
+### Hinzugefügt
+- **`MoonStreamBot.bat` – All-in-One Launcher ohne EXE-Build:**
+  - Doppelklick auf die BAT installiert beim ersten Start eigenes
+    Python-Embedded + alle Dependencies + Bot-Code aus GitHub in den
+    versteckten Ordner `%LOCALAPPDATA%\MoonStreamBot\` – **neben der BAT
+    entsteht KEIN Ordner**. Die BAT bleibt eine einzelne Datei, lässt
+    sich verschieben/umbenennen/kopieren.
+  - Weitere Starts laufen über `pythonw.exe` → **komplett unsichtbar,
+    kein Konsolenfenster**. Die BAT selbst blitzt beim Doppelklick nur
+    ~0.1 s auf (Fast-Path: ist Runtime+Config vorhanden, startet sie
+    sofort `pythonw.exe /B` und beendet sich).
+  - Konsolen-Modi: `MoonStreamBot.bat --setup/--info/--reset/--update/
+    --console/--uninstall/--help`.
+  - Update per `MoonStreamBot.bat --update` zieht den Code von GitHub
+    frisch, Konfig bleibt erhalten.
+  - Die BAT wird als Release-Asset neben der EXE mitgeliefert.
+- **Windows-Toast beim Start**: beim ersten `on_ready` erscheint eine
+  Benachrichtigung "MoonStreamBot vX.Y online as <machine>", damit man einmal
+  sieht dass der Bot wirklich läuft (relevant beim unsichtbaren BAT-Start).
+- **`/bot autostart on|off|status`**: legt eine Scheduled Task mit
+  `<Hidden>true</Hidden>` + LogonTrigger an (kein Admin nötig). Beim Windows-
+  Login startet der Bot wirklich **ohne jedes Aufblitzen eines Fensters**
+  (Run-Registry-Keys zeigen ein Fenster kurz an, Scheduled Tasks mit
+  Hidden=true nicht).
+- **Moonlight-Client im Bot (dieser PC steuert andere PCs wie AnyDesk):**
+  - `/moonlight setup` – lädt Moonlight-Qt Portable von GitHub und installiert
+    es nach `%LOCALAPPDATA%/MoonlightPortable`.
+  - `/moonlight pair host:<name>` – startet Pairing mit einem Sunshine-Host
+    und gibt den 4-stelligen PIN zurück, der auf dem Host einzutragen ist.
+  - `/moonlight hosts` – listet bereits gepairte Hosts (liest Moonlights
+    `hosts.xml`).
+  - `/moonlight connect host:<name> app:Desktop` – öffnet Moonlight auf
+    diesem PC im Streaming-Modus zum gewählten Host.
+  - `/moonlight disconnect` – schließt laufende Moonlight-Fenster.
+- **Tailscale-Helper** (für PCs in verschiedenen Netzen):
+  - `/tailscale setup` – lädt den Tailscale-MSI-Installer nach
+    `%USERPROFILE%/Downloads` (der User installiert selbst, braucht Admin).
+  - `/tailscale status` – zeigt Login-Status und Peer-Zahl.
+  - `/tailscale ip` – zeigt die eigene 100.x-IP.
+  - `/tailscale peers` – listet alle anderen Geräte im Tailnet mit
+    Online-Status und IP.
+
+### Realistischer Nutzungsflow
+1. Auf Host-PC: EXE starten, `/moonlight start` → Sunshine läuft.
+2. Beide PCs: Tailscale installieren und gleichen Account verwenden.
+3. Auf Steuer-PC: `/moonlight setup`, dann `/moonlight pair host:<tailscale-ip>`,
+   PIN ablesen und auf Host-Sunshine (Browser) eingeben.
+4. Danach jederzeit: `/moonlight connect host:<name>` – Moonlight öffnet
+   sich Vollbild, du steuerst den anderen PC.
+
+## [1.4.0] - 2026-12-23
+
+### Breaking
+- **Alle Discord-Commands sind jetzt auf Englisch** und vereinfacht.
+  Mapping der Haupt-Gruppen:
+  - `/standort` → `/where`
+  - `/ueberwachung` → `/monitor` (`panel`, `stop`, `alerts_set`,
+    `alerts_off`, `alerts`)
+  - `/prozess` → `/proc` (`top`, `find`, `kill`, `run`)
+  - `/dienst` → `/service` (`status`, `start`, `stop`, `list`)
+  - `/datei` → `/file` (`list`, `get`, `size`)
+  - `/aufnehmen` → `/rec` (`mic`, `mics`, `cam`, `gif`, `png`, `screens`)
+  - `/hilfe` → `/help`
+  - `/moonlight` Subcommands: `start`, `stop`, `status`, `host`, `client`
+  - `/stream remote on|off` (statt `fernsteuerung an|aus`)
+  - `/pc` Subcommands komplett englisch (`shot`, `shutdown`, `reboot`,
+    `cancel`, `lock`, `clip_read`, `clip_write`, `notify`, `say`,
+    `type`, `hotkey`, `click`, `scroll`, `vol`, `mute`, `wallpaper`,
+    `screen_off`, `screen_on`, `upload`)
+  - `/update`: `check`, `now`, `auto`, `channel`, `repo`
+  - `/apps`: `min_all`, `restore`, `close_title`, `close_pid`,
+    `close_all`, `uninstall`
+  - `/bot`: `restart`, `log`, `machine`, `bind`, `heartbeat`,
+    `status_channel`, `peers`
+- Alle sichtbaren Antworten/Fehlermeldungen in Discord sind
+  englisch und knapper.
+
+### Behoben
+- **Auto-Update Respawn-Bug**: Nach Update fehlte das erneute Starten
+  der EXE (v1.2.1 Bot blieb offline). `updater.py` nutzt jetzt
+  PowerShell `Start-Process` statt eines cmd-Scripts und wartet
+  bis zu 15 s auf das Entsperren der alten EXE.
+
 ## [1.3.0] - 2026-12-23
 
 ### Hinzugefügt

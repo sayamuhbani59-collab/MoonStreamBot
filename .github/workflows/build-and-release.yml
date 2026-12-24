@@ -72,11 +72,18 @@ jobs:
           path: dist/MoonStreamBot.exe
           if-no-files-found: error
 
+      - name: Stage BAT launcher next to EXE
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Copy-Item MoonStreamBot.bat dist/
+
       - name: Create GitHub Release (only on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/MoonStreamBot.exe
+          files: |
+            dist/MoonStreamBot.exe
+            dist/MoonStreamBot.bat
           generate_release_notes: true
           draft: false
           prerelease: false
