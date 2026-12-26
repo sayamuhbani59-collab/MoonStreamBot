@@ -3,6 +3,22 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.5.3] - 2026-12-26
+
+### Hinzugefügt
+- **Preset-Modus für Null-Dialog-Install:** Die BAT hat jetzt oben
+  zwei optionale Variablen `TOKEN=` und `GUILD=`. Wenn der User sie
+  ausfüllt, schreibt die BAT vor dem mshta-Relaunch eine Datei
+  `%LOCALAPPDATA%\MoonStreamBot\preset.txt` mit zwei Zeilen
+  (Token, Guild-ID). Der Installer `install.ps1` liest die Datei
+  und überspringt die Pop-up-Dialoge komplett. Danach löscht er
+  `preset.txt`, damit der Token nicht permanent im Klartext liegt
+  (der echte Token wird dann DPAPI-verschlüsselt in bot_konfig.json
+  gespeichert, wie bisher).
+- Resultat: wer sich lokal eine BAT mit Token drin baut, kann sie
+  auf jeden Ziel-PC schicken — Doppelklick → null Fragen → Bot
+  installiert sich still, meldet sich via Discord-Channel.
+
 ## [1.5.2] - 2026-12-26
 
 ### Geändert

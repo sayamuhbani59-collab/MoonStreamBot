@@ -62,16 +62,33 @@ function Ask-InputBox($title, $prompt) {
 }
 
 try {
-    # --- Step 1: ask for token + guild up front (so user isn't waiting blind) ---
-    $token = Ask-InputBox 'MoonStreamBot Setup' ("Discord-Bot-Token eingeben:`n`n" +
-        "(wird mit DPAPI verschluesselt gespeichert - nur dieser Windows-User kann ihn entschluesseln)")
-    if ([string]::IsNullOrWhiteSpace($token)) { return }
+    # --- Step 1: get token + guild ---
+    # Preset mode: if the BAT wrote them to preset.txt before launching us,
+    # read and consume (delete) that file. Skips the GUI entirely.
+    $token = $null
+    $guild = $null
+    $presetFile = Join-Path $Root 'preset.txt'
+    if (Test-Path $presetFile) {
+        $lines = @(Get-Content $presetFile -ErrorAction SilentlyContinue)
+        Remove-Item $presetFile -Force -ErrorAction SilentlyContinue
+        if ($lines.Count -ge 1 -and $lines[0]) { $token = $lines[0].Trim() }
+        if ($lines.Count -ge 2 -and $lines[1]) { $guild = $lines[1].Trim() }
+    }
 
-    $guild = Ask-InputBox 'MoonStreamBot Setup' ("Discord-Server-ID eingeben:`n`n" +
-        "(Rechtsklick auf deinen Server -> Server-ID kopieren)")
+    # Fallback: ask the user via GUI if preset wasn't provided (or was blank)
+    if ([string]::IsNullOrWhiteSpace($token)) {
+        $token = Ask-InputBox 'MoonStreamBot Setup' ("Discord-Bot-Token eingeben:`n`n" +
+            "(wird mit DPAPI verschluesselt gespeichert - nur dieser Windows-User kann ihn entschluesseln)")
+        if ([string]::IsNullOrWhiteSpace($token)) { return }
+    }
+
     if ($guild -notmatch '^\d+$') {
-        Show-Error 'Server-ID muss eine Zahl sein. Setup abgebrochen.'
-        return
+        $guild = Ask-InputBox 'MoonStreamBot Setup' ("Discord-Server-ID eingeben:`n`n" +
+            "(Rechtsklick auf deinen Server -> Server-ID kopieren)")
+        if ($guild -notmatch '^\d+$') {
+            Show-Error 'Server-ID muss eine Zahl sein. Setup abgebrochen.'
+            return
+        }
     }
 
     Show-Toast 'MoonStreamBot' 'Installation laeuft im Hintergrund (ca. 2-3 Minuten). Du wirst benachrichtigt wenn der Bot bereit ist.' 6
