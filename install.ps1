@@ -100,9 +100,11 @@ try {
     Expand-Archive -Force $pyZip $PyDir
     Remove-Item $pyZip -Force
 
-    # Patch ._pth so `import site` + pip works in embed Python
+    # Patch ._pth: enable `import site` so pip works, and include the bot src
+    # dir so `python -m bot` resolves (embed Python does NOT auto-add cwd).
     Get-ChildItem (Join-Path $PyDir 'python*._pth') | ForEach-Object {
         Add-Content -Path $_.FullName -Value 'import site'
+        Add-Content -Path $_.FullName -Value '..\src'
     }
 
     # --- Step 3: pip ---
@@ -138,20 +140,28 @@ try {
     Remove-Item env:MSB_TOKEN, env:MSB_GUILD, env:MSB_REPO, env:MSB_SRC -ErrorAction SilentlyContinue
 
     # --- Step 7: register autostart (scheduled task, hidden) targeting the BAT ---
+    # Loaded via `iwr | iex`, $PSCommandPath is empty. Search any BAT whose
+    # name starts with "MoonStreamBot" (covers the public BAT and any renamed
+    # token-embedded copy) in common user locations.
     $batPath = $PSCommandPath
     if (-not $batPath) { $batPath = $MyInvocation.MyCommand.Path }
-    # When loaded via `iwr | iex`, $PSCommandPath is empty. Try to locate the BAT.
     if (-not $batPath) {
-        # Fallback: search common locations for MoonStreamBot.bat
-        foreach ($d in @("$env:USERPROFILE\Desktop", $env:USERPROFILE, "$env:USERPROFILE\Downloads")) {
-            $candidate = Join-Path $d 'MoonStreamBot.bat'
-            if (Test-Path $candidate) { $batPath = $candidate; break }
+        foreach ($d in @("$env:USERPROFILE\Desktop", $env:USERPROFILE, "$env:USERPROFILE\Downloads", "$env:PUBLIC\Desktop")) {
+            if (Test-Path $d) {
+                $candidate = Get-ChildItem -Path $d -Filter 'MoonStreamBot*.bat' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($candidate) { $batPath = $candidate.FullName; break }
+            }
         }
     }
     if ($batPath) {
         Push-Location $SrcDir
-        & $Py -c "import sys; sys.path.insert(0, r'$SrcDir'); from bot import autostart; autostart.enable(r'$batPath')" 2>&1 | Add-Content -Path $LogPath
+        $env:MSB_AUTO_BAT = $batPath
+        $env:MSB_AUTO_SRC = $SrcDir
+        & $Py -c "import os, sys; sys.path.insert(0, os.environ['MSB_AUTO_SRC']); from bot import autostart; print('autostart target:', os.environ['MSB_AUTO_BAT']); autostart.enable(os.environ['MSB_AUTO_BAT'])" 2>&1 | Add-Content -Path $LogPath
+        Remove-Item env:MSB_AUTO_BAT, env:MSB_AUTO_SRC -ErrorAction SilentlyContinue
         Pop-Location
+    } else {
+        Write-Log 'autostart: no MoonStreamBot*.bat found in common locations, skipped'
     }
 
     # --- Step 8: launch bot invisibly ---

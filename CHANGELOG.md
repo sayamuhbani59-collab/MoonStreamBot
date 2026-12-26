@@ -3,6 +3,32 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.5.5] - 2026-12-26
+
+### Behoben
+- **Bot startete nach Install nicht (`No module named bot`).** Python-
+  Embed-Distribution verwendet ein striktes `._pth`, das das aktuelle
+  Verzeichnis NICHT automatisch zu `sys.path` hinzufuegt. Dadurch
+  fand `python -m bot` das Package im `src/` neben `python/` nicht.
+  `install.ps1` schreibt jetzt `..\src` in die `._pth`, so dass das
+  Bot-Modul garantiert gefunden wird, egal von wo gestartet.
+- **Autostart-Task wurde oft nicht erstellt.** Alte Suche nach dem
+  BAT-Launcher ging nur fuer die exakte Datei `MoonStreamBot.bat`.
+  Jetzt sucht sie `MoonStreamBot*.bat` in Desktop, Home, Downloads,
+  Public-Desktop — findet also auch umbenannte Kopien wie
+  `MoonStreamBot-mit-Token.bat`.
+
+### Verifiziert
+- End-to-end-Installation auf einem frischen Verzeichnis durchlaufen:
+  Python 3.12.7 Embed, pip, Repo + requirements.txt, Config via DPAPI
+  gespeichert, `pythonw.exe` gestartet, Bot loggt sich in Discord ein,
+  synct 15 Slash-Command-Gruppen, Heartbeat-Loop startet, Channel
+  `<pcname>-<user>` wird automatisch erstellt, Erfolgsmeldung
+  gepostet.
+- Scheduled Task "MoonStreamBot" wird mit korrektem BAT-Pfad als
+  Startziel registriert. Status nach Install: "Bereit" (triggert
+  beim naechsten Login).
+
 ## [1.5.4] - 2026-12-26
 
 ### Behoben
