@@ -3,6 +3,38 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.5.4] - 2026-12-26
+
+### Behoben
+- **`bot/moonlight_client.list_paired_hosts()` las falschen Pfad.**
+  Moonlight-Qt v5+ speichert `hosts.xml` in `%LOCALAPPDATA%\Moonlight
+  Game Streaming Project\Moonlight\`, nicht in `%APPDATA%` (Roaming).
+  Die Funktion probiert jetzt alle drei realistischen Orte
+  durch (Local, Roaming, portable install dir) und nimmt den ersten
+  der existiert.
+- **`bot/moonlight_client.pair()` konnte die PIN nie bekommen.**
+  Moonlight-Qt v6.2 zeigt die 4-stellige PIN nur in der GUI-Dialogbox,
+  nicht in stdout/stderr. Das alte Scrapen von `\d{4}` aus stdout lief
+  immer in den Timeout. Neue Umsetzung: Moonlight-Fenster wird mit
+  `pair <host>` gestartet (zeigt PIN in GUI auf diesem PC), und der
+  Discord-Command liefert sofort die Anleitung zurueck: "Trage die
+  PIN aus dem Fenster bei `https://<host>:47990` -> Reiter PIN ein".
+
+### Hinzugefuegt
+- **`paths.runtime_root()` respektiert jetzt `MSB_RUNTIME_ROOT`
+  Umgebungsvariable.** Nuetzlich fuer Tests (Config-Isolation),
+  und die BAT setzt sie bei Preset-Mode fuer saubere Abtrennung.
+- End-to-end-Test auf dem Entwicklungsrechner bestanden:
+  - 25/25 bot-Module importieren sauber
+  - DPAPI Token-Roundtrip (Token ist auf Platte nur verschluesselt
+    als base64-Blob, nirgends im Klartext)
+  - Bot loggt sich mit echtem Token in Discord ein, synchronisiert
+    **15 Slash-Command-Gruppen** zum Server, startet den
+    Heartbeat-Loop, Gateway stabil.
+  - Tailscale + Moonlight werden am realen Pfad erkannt
+    (`C:\Program Files\...`).
+  - sysinfo liest CPU/RAM/Disk/GPU/Netzwerk/aktives Fenster korrekt.
+
 ## [1.5.3] - 2026-12-26
 
 ### Hinzugefügt

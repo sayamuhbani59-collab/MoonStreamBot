@@ -98,14 +98,27 @@ def install_portable(progress=None) -> Path:
     return exe
 
 
+def _hosts_xml_candidates() -> list[Path]:
+    """Possible locations of Moonlight's hosts.xml.
+
+    Moonlight-Qt >=5.0 stores config under %LOCALAPPDATA%\\Moonlight Game
+    Streaming Project\\Moonlight\\. Older builds used %APPDATA%\\... (Roaming).
+    The portable zip puts everything next to its own Moonlight.exe.
+    """
+    local = Path(os.environ.get("LOCALAPPDATA", "")) / "Moonlight Game Streaming Project" / "Moonlight" / "hosts.xml"
+    roaming = Path(os.environ.get("APPDATA", "")) / "Moonlight Game Streaming Project" / "Moonlight" / "hosts.xml"
+    portable = _install_dir() / "hosts.xml"
+    return [local, roaming, portable]
+
+
 def list_paired_hosts() -> list[dict]:
     """List hosts Moonlight has paired with. Reads Moonlight's hosts.xml.
 
     Returns a list of {"name": str, "mac": str, "local_ip": str, "remote_ip": str}.
     Empty list if no pairing yet.
     """
-    xml_path = Path(os.environ.get("APPDATA", "")) / "Moonlight Game Streaming Project" / "Moonlight" / "hosts.xml"
-    if not xml_path.exists():
+    xml_path = next((p for p in _hosts_xml_candidates() if p.exists()), None)
+    if xml_path is None:
         return []
     try:
         import xml.etree.ElementTree as ET
@@ -134,49 +147,33 @@ def _moonlight_cli_args(exe: Path, *args: str) -> list[str]:
 
 
 def pair(host: str, timeout_s: int = 60) -> tuple[bool, str, str]:
-    """Pair this PC with a host. Returns (ok, pin_or_empty, message).
+    """Open the Moonlight GUI in pair mode for `host`.
 
-    Launches `Moonlight.exe pair <host>` which prints a 4-digit PIN to stderr
-    that must be entered on the host's Sunshine web UI.
+    Moonlight-Qt v6+ shows the 4-digit pairing PIN in a GUI dialog on
+    this PC, not on stdout. We launch the GUI and return an instruction
+    for the user: enter whatever PIN the dialog shows into the Sunshine
+    host's web UI at https://<host>:47990 (tab "PIN").
     """
     exe = find_moonlight_exe()
     if exe is None:
         return False, "", "Moonlight is not installed. Run /moonlight setup first."
     try:
-        proc = subprocess.Popen(
+        subprocess.Popen(
             _moonlight_cli_args(exe, "pair", host),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            creationflags=_CREATE_NO_WINDOW,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
+            cwd=str(exe.parent),
+            creationflags=_DETACHED_PROCESS,
+            close_fds=True,
         )
     except OSError as exc:
         return False, "", f"Could not start Moonlight: {exc}"
 
-    pin = ""
-    output: list[str] = []
-    end = time.time() + timeout_s
-    while time.time() < end:
-        line = proc.stdout.readline() if proc.stdout else ""
-        if not line:
-            if proc.poll() is not None:
-                break
-            time.sleep(0.1)
-            continue
-        output.append(line)
-        m = re.search(r"\b(\d{4})\b", line)
-        if m and not pin:
-            pin = m.group(1)
-            break
-    if not pin:
-        try:
-            proc.terminate()
-        except Exception:
-            pass
-        return False, "", "Did not get a PIN in time. Is the host reachable?"
-    return True, pin, "".join(output).strip() or f"PIN is {pin}"
+    msg = (
+        f"Moonlight-Fenster oeffnet sich auf diesem PC mit einer 4-stelligen PIN.\n"
+        f"Diese PIN im Sunshine Web UI auf dem Host-PC eintragen:\n"
+        f"  https://{host}:47990  -> Reiter 'PIN'\n"
+        f"Nach Eintragen wird der Host paired und erscheint in `/moonlight hosts`."
+    )
+    return True, "", msg
 
 
 def start_stream(host: str, app: str = "Desktop") -> tuple[bool, str]:

@@ -20,7 +20,16 @@ def resource_root() -> Path:
 
 
 def runtime_root() -> Path:
-    """Dauerhafter Datenordner neben der EXE (fuer Token, Logs, Konfig)."""
+    """Dauerhafter Datenordner neben der EXE (fuer Token, Logs, Konfig).
+
+    Respects MSB_RUNTIME_ROOT env var (useful for tests + for the BAT that
+    writes preset.txt into a known location before launching the installer).
+    """
+    override = os.environ.get("MSB_RUNTIME_ROOT")
+    if override:
+        folder = Path(override)
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
     if is_frozen():
         base = Path(sys.executable).resolve().parent
     else:
