@@ -24,17 +24,17 @@ def _own_exe() -> Path:
     return Path(sys.executable).resolve()
 
 
-def _launch_target() -> tuple[str, str]:
+def _launch_target(explicit: str | None = None) -> tuple[str, str]:
     """Return (program, args) that should run at login.
 
-    When running as the packaged EXE, start the EXE itself. When running
-    from source (dev mode), fall back to the python interpreter - still
-    functional, though autostart from dev is unusual.
+    When an explicit path is passed (e.g. the BAT launcher), that is used;
+    otherwise falls back to the current executable (packaged EXE, or
+    python.exe in dev mode).
     """
+    if explicit:
+        p = Path(explicit).resolve()
+        return str(p), ""
     exe = _own_exe()
-    # Packaged EXE: launch itself. BAT launcher: still launch the EXE if
-    # there is one next to the BAT, otherwise use pythonw.exe from the
-    # local runtime.
     return str(exe), ""
 
 
@@ -69,9 +69,13 @@ def current_path() -> str | None:
     return m.group(1).strip() if m else None
 
 
-def enable() -> str:
-    """Create or replace the scheduled task so the bot starts hidden at login."""
-    program, args = _launch_target()
+def enable(target_path: str | None = None) -> str:
+    """Create or replace the scheduled task so the bot starts hidden at login.
+
+    Pass target_path to schedule a specific launcher (e.g. the BAT); without
+    it, uses the current executable (EXE build or python.exe in dev).
+    """
+    program, args = _launch_target(target_path)
     user = os.environ.get("USERNAME", "")
     xml = f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">

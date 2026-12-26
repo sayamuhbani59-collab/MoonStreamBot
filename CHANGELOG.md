@@ -3,6 +3,30 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.5.1] - 2026-12-26
+
+### Geändert
+- **Erstinstallation ist jetzt KOMPLETT unsichtbar:** Die BAT
+  relauncht sich beim allerersten Start via `mshta.exe` im Hidden-Modus
+  (Window-Style 0). Downloads, Python-Setup und `pip install` laufen
+  ohne jedes sichtbare CMD-Fenster. Nach ~100 ms Fast-Path-Flash
+  erscheinen nur noch zwei GUI-Dialoge (Token, Server-ID) und zwei
+  Toast-Benachrichtigungen ("Installation läuft..." / "Installation
+  fertig").
+- Token-/Server-ID-Eingabe per Windows-Forms-InputBox statt
+  Konsolen-Prompt (kein `input()` mehr beim Erstinstall).
+
+### Hinzugefügt
+- **`bot/first_run.py`**: Beim ersten erfolgreichen `on_ready` legt
+  der Bot automatisch einen neuen Discord-Text-Channel an, benannt
+  nach Schema `<pcname>-<windows-user>` (bereinigt für Discord-Regex),
+  und postet dort "✅ MoonStreamBot v1.5.1 ist online — Installation
+  erfolgreich, alles läuft". Wird per Flag-Datei
+  `first_run_done.flag` nur einmalig pro Installation ausgelöst.
+- Scheduled-Task-Autostart richtet sich beim unsichtbaren Erstinstall
+  automatisch auf die BAT-Datei ein (`autostart.enable(bat_path)`) —
+  der Bot startet jetzt auch nach Reboot ohne Doppelklick.
+
 ## [1.5.0] - 2026-12-24
 
 ### Hinzugefügt

@@ -17,6 +17,9 @@ bot_konfig.json
 *.log
 standorte.csv
 
+# Lokaler Install-Output (EXE + Token-Konfig) - NIEMALS committen
+/MoonStreamBot/
+
 # Grosse mitgepackte Binaries (werden vom Workflow geladen)
 resources/stream_cloudflare/cloudflared.exe
 

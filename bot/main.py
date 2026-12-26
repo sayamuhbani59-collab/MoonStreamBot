@@ -31,6 +31,7 @@ from . import (
     datei as datei_mod,
     dienst,
     eingabe,
+    first_run,
     heartbeat,
     monitoring,
     moonlight_client,
@@ -1734,6 +1735,10 @@ async def on_ready() -> None:  # type: ignore[override]
             )
         except Exception:
             pass
+        try:
+            await first_run.maybe_announce(bot)
+        except Exception:
+            log.warning("first-run announcement failed", exc_info=True)
         bot._toast_shown = True  # type: ignore[attr-defined]
 
 
