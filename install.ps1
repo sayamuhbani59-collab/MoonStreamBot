@@ -1,4 +1,4 @@
-# MoonStreamBot installer (v1.5.2)
+# MoonStreamBot installer (v1.5.6)
 # Called hidden via mshta from the one-line BAT bootstrap.
 # All download/extract/pip-install work runs with no visible console window.
 
@@ -127,6 +127,27 @@ try {
     # --- Step 5: dependencies ---
     Write-Log 'Installing dependencies'
     & $Py -m pip install --no-warn-script-location -r (Join-Path $SrcDir 'requirements.txt') 2>&1 | Add-Content -Path $LogPath
+
+    # --- Step 5b: pre-download cloudflared (saves 60-90s on first /stream start) ---
+    # Skipped in the ZIP (gitignored, ~60 MB). Without this the first /stream start
+    # has to wait for the download and hits the Discord 150s timeout on slow links.
+    $cfResDir = Join-Path $SrcDir 'resources\stream_cloudflare'
+    $cfResExe = Join-Path $cfResDir 'cloudflared.exe'
+    if (-not (Test-Path $cfResExe)) {
+        Write-Log 'Pre-downloading cloudflared.exe (first /stream start will be instant)'
+        $cfArch = if ([Environment]::Is64BitOperatingSystem) { 'amd64' } else { '386' }
+        $cfUrl  = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-$cfArch.exe"
+        $cfTmp  = "$cfResExe.download"
+        try {
+            New-Item -ItemType Directory -Force -Path $cfResDir | Out-Null
+            Invoke-WebRequest -UseBasicParsing -Uri $cfUrl -OutFile $cfTmp -TimeoutSec 180
+            Move-Item -Force $cfTmp $cfResExe
+            Write-Log 'cloudflared.exe ready'
+        } catch {
+            Remove-Item -Force $cfTmp -ErrorAction SilentlyContinue
+            Write-Log "cloudflared pre-download failed (non-fatal, will retry on first /stream start): $_"
+        }
+    }
 
     # --- Step 6: save config via bot.config (uses DPAPI for the token) ---
     Write-Log 'Saving config'

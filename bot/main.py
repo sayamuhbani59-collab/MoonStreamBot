@@ -254,7 +254,7 @@ async def stream_start(ia: discord.Interaction) -> None:
 
     def _starten_und_lesen() -> tuple[str | None, str]:
         streams.start_stream()
-        return streams.read_current_link(timeout=90.0)
+        return streams.read_current_link(timeout=150.0)
 
     link, voller_text = await asyncio.to_thread(_starten_und_lesen)
     if link:
@@ -269,7 +269,7 @@ async def stream_start(ia: discord.Interaction) -> None:
         await ia.followup.send("\n".join(parts))
     else:
         await ia.followup.send(
-            "Stream started, but no link after 90 s. Try **/stream status** again shortly."
+            "Stream started, but no link after 150 s. Try **/stream status** again shortly."
         )
 
 

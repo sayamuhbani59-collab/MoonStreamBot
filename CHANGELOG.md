@@ -3,6 +3,27 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.5.6] - 2026-12-26
+
+### Behoben
+- **`/stream start` schlug mit "no link after 90 s" fehl.** Beim ersten
+  Start muss `server.ps1` `cloudflared.exe` (~60 MB) von GitHub laden;
+  auf normalen Leitungen uebersteigt das zusammen mit Tunnel-Aufbau
+  die 90-Sekunden-Discord-Wartezeit. Zwei Fixes:
+  - `install.ps1` zieht `cloudflared.exe` jetzt direkt waehrend der
+    Installation vor (`Step 5b`), schreibt es nach
+    `src\resources\stream_cloudflare\` und spart damit beim ersten
+    `/stream start` die Download-Wartezeit komplett.
+  - Der Discord-Timeout in `/stream start` ist von 90 s auf 150 s
+    erhoeht — Reserve fuer langsame Leitungen oder fuer
+    Cloudflare-Tunnels, die laenger zum Verbinden brauchen.
+
+### Verifiziert
+- Manueller Lauf von `server.ps1` auf diesem PC produziert nach
+  cloudflared-Download einen Link
+  (`https://*.trycloudflare.com`) innerhalb von ~70 s, Streamer-Seite,
+  Monitor-Capture und Desktop-Audio verbinden sich fehlerfrei.
+
 ## [1.5.5] - 2026-12-26
 
 ### Behoben
