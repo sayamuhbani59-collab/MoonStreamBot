@@ -3,6 +3,30 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/) und [SemVer](https://semver.org/).
 
+## [1.5.2] - 2026-12-26
+
+### Geändert
+- **MoonStreamBot.bat auf 4 Zeilen geschrumpft** (vorher ~240 Zeilen).
+  Die gesamte Installationslogik ist in eine `install.ps1` im Repo
+  gewandert. Die BAT macht nur noch zwei Dinge:
+  1. Fast-Path: wenn Python + Konfig existieren, starte
+     `pythonw.exe -m bot` unsichtbar und beende dich.
+  2. Sonst: via `mshta.exe` versteckt eine PowerShell starten, die
+     `install.ps1` direkt aus dem GitHub-main-Branch zieht und
+     ausführt (`iwr | iex`). Base64-`-EncodedCommand` umgeht das
+     Quoting-Chaos beim mshta→cmd→powershell Pipeline.
+  Der Vorteil: die BAT bleibt ein einziger Mini-Launcher, alle
+  Installations- und Setup-Änderungen landen über GitHub direkt
+  bei jedem User ohne BAT-Neuverteilung.
+
+### Hinzugefügt
+- **`install.ps1`**: GUI-Dialoge (Token, Server-ID), Python-Embed-
+  Download, pip-Install, Autostart-Task, Bot-Start, Toast-
+  Notifications - alles aus der alten BAT, jetzt in sauberer
+  PowerShell.
+- Workflow `.github/workflows/build-and-release.yml` lädt
+  `install.ps1` zusätzlich zur BAT ins GitHub-Release hoch.
+
 ## [1.5.1] - 2026-12-26
 
 ### Geändert

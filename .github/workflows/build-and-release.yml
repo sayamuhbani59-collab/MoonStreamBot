@@ -72,10 +72,12 @@ jobs:
           path: dist/MoonStreamBot.exe
           if-no-files-found: error
 
-      - name: Stage BAT launcher next to EXE
+      - name: Stage BAT launcher + install.ps1 next to EXE
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
-        run: Copy-Item MoonStreamBot.bat dist/
+        run: |
+          Copy-Item MoonStreamBot.bat dist/
+          Copy-Item install.ps1 dist/
 
       - name: Create GitHub Release (only on tag)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -84,6 +86,7 @@ jobs:
           files: |
             dist/MoonStreamBot.exe
             dist/MoonStreamBot.bat
+            dist/install.ps1
           generate_release_notes: true
           draft: false
           prerelease: false
